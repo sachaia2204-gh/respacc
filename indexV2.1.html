@@ -1,0 +1,1945 @@
+<!-- =====================================================================
+  APPLICATION : Suivi respACC
+  VERSION     : 2.1
+  DATE        : 2026-12-08
+  DESCRIPTION : Gestion des accompagnateurs, points annuels, disponibilités et accompagnés.
+                Intégration du statut "Retrait provisoire" (pour les accompagnés), garde-fous d'import
+                et export CSV nettoyé.
+====================================================================== -->
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Suivi respACC</title>
+  
+  <!-- Intégration de l'icône personnalisée -->
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="icon" type="image/png" href="icon.png">
+
+  <!-- Tailwind CSS pour une interface moderne, responsive (iPhone & Mac) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Ajustements ergonomiques pour iOS / Safari */
+    body {
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .accordion-content {
+      transition: max-height 0.25s ease-out;
+    }
+  </style>
+
+  <!-- Liaison du Manifest PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="respACC">
+
+  <!-- Enregistrement du Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js')
+          .then(reg => console.log('SW enregistré !', reg))
+          .catch(err => console.log('Erreur SW :', err));
+      });
+    }
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-24">
+
+  <!-- =====================================================================
+       BARRE DE NAVIGATION SUPÉRIEURE (COMMUNE)
+  ====================================================================== -->
+  <header class="sticky top-0 z-30 bg-indigo-900 text-white shadow-md">
+    <div class="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between">
+      
+      <!-- Bouton Retour (Visible sur Point Accompagnateur & Administration) -->
+      <div class="flex items-center space-x-2">
+        <button id="btn-back" onclick="navigateBack()" class="hidden p-2 -ml-2 rounded-lg hover:bg-indigo-800 active:bg-indigo-700 flex items-center text-sm font-medium">
+          <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          Retour
+        </button>
+        <h1 id="header-title" class="text-lg font-bold tracking-tight truncate">Suivi respACC</h1>
+      </div>
+
+      <!-- Actions droites : Bouton Admin -->
+      <div class="flex items-center space-x-3">
+        <!-- Bouton Administration (Visible uniquement sur l'écran Principal) -->
+        <button id="btn-admin" onclick="navigateTo('admin')" class="relative p-2 rounded-lg hover:bg-indigo-800 active:bg-indigo-700" title="Administration">
+          <span class="text-xl">⚙️</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENEUR PRINCIPAL -->
+  <main class="max-w-4xl mx-auto p-4">
+
+    <!-- ===================================================================
+         ÉCRAN 1 : PRINCIPAL (Liste des accompagnateurs & Filtres)
+    ==================================================================== -->
+    <section id="screen-main" class="space-y-4">
+      
+      <!-- En-tête d'état (Secteur RespACC & Date extraction Emma-connect) -->
+      <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div>
+          <span class="font-semibold text-slate-800">RespACC :</span> <span id="display-resp-info">Non paramétré</span>
+        </div>
+        <div>
+          <span class="font-semibold text-slate-800">Extraction Emma-connect :</span> <span id="display-bdd-date" class="font-mono text-indigo-700 font-semibold">-</span>
+        </div>
+      </div>
+
+      <!-- Barre de recherche et bouton Filtres -->
+      <div class="bg-white rounded-xl p-3 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <input type="text" id="search-input" oninput="applyFilters()" placeholder="Rechercher un accompagnateur (Nom, Prénom)..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <span class="absolute left-3 top-2.5 text-slate-400 text-sm">🔍</span>
+          </div>
+          <button onclick="toggleFilterPanel()" id="btn-toggle-filters" class="px-3.5 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-sm font-medium hover:bg-indigo-100 flex items-center gap-1.5">
+            <span>Filtres</span>
+            <span id="active-filters-count" class="hidden bg-indigo-600 text-white text-xs rounded-full px-1.5 py-0.2">0</span>
+          </button>
+        </div>
+
+        <!-- Panneau des 5+1 critères de filtres cumulatifs -->
+        <div id="filter-panel" class="hidden pt-3 border-t border-slate-200 space-y-3 text-sm">
+          
+          <!-- Critère 1 : Secteur + Bascule Dans / Hors secteur -->
+          <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="font-semibold text-slate-700 text-xs uppercase tracking-wider">1. Secteur</label>
+              <div class="inline-flex rounded-md shadow-sm" role="group">
+                <button type="button" id="btn-mode-in" onclick="setSectorMode('IN')" class="px-2.5 py-1 text-xs font-medium rounded-l-md border border-indigo-600 bg-indigo-600 text-white">Dans le secteur</button>
+                <button type="button" id="btn-mode-out" onclick="setSectorMode('OUT')" class="px-2.5 py-1 text-xs font-medium rounded-r-md border border-slate-300 bg-white text-slate-700">Hors du secteur</button>
+              </div>
+            </div>
+            <select id="filter-secteur" onchange="onFilterChange()" class="w-full p-2 bg-white border border-slate-300 rounded-md text-sm">
+              <option value="">-- Tous les secteurs (critère inactif) --</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Critère 2 : Type ACC (contient) -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">2. Type ACC (contient)</label>
+              <select id="filter-typeACC" onchange="onFilterChange()" class="w-full p-2 bg-white border border-slate-300 rounded-md text-sm">
+                <option value="">-- Tous --</option>
+              </select>
+            </div>
+
+            <!-- Critère 3 : H/F -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">3. H / F</label>
+              <select id="filter-sexe" onchange="onFilterChange()" class="w-full p-2 bg-white border border-slate-300 rounded-md text-sm">
+                <option value="">-- Tous --</option>
+              </select>
+            </div>
+
+            <!-- Critère 4 : Situation de famille -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">4. Situation de famille</label>
+              <select id="filter-situation" onchange="onFilterChange()" class="w-full p-2 bg-white border border-slate-300 rounded-md text-sm">
+                <option value="">-- Toutes --</option>
+              </select>
+            </div>
+
+            <!-- Critère 5 : Dans la fraternité ? -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">5. Dans la fraternité ?</label>
+              <select id="filter-fraternite" onchange="onFilterChange()" class="w-full p-2 bg-white border border-slate-300 rounded-md text-sm">
+                <option value="">-- Tous --</option>
+                <option value="Oui">Oui (Probation ou Consécration)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Critère 6 : Point annuel à faire (Année scolaire en cours) -->
+          <div class="pt-1 flex items-center justify-between">
+            <label class="inline-flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="filter-point-afaire" onchange="onFilterChange()" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+              <span class="font-medium text-slate-800">Point annuel à faire <span id="school-year-label" class="text-xs text-slate-500 font-normal"></span></span>
+            </label>
+            <button type="button" onclick="resetFilters()" class="text-xs text-indigo-600 hover:underline font-medium">Réinitialiser</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compteur de résultats & Option afficher inactifs -->
+      <div class="flex items-center justify-between px-1 text-xs text-slate-500">
+        <span id="list-counter">0 accompagnateur affiché</span>
+        <label class="inline-flex items-center space-x-1.5 cursor-pointer">
+          <input type="checkbox" id="filter-show-inactive" onchange="applyFilters()" class="rounded border-slate-300 text-indigo-600" />
+          <span>Inclure les inactifs</span>
+        </label>
+      </div>
+
+      <!-- Liste des accompagnateurs -->
+      <div id="accompagnateurs-list" class="space-y-2.5">
+        <!-- Rempli dynamiquement en JS -->
+      </div>
+    </section>
+
+
+    <!-- ===================================================================
+         ÉCRAN 2 : POINT ACCOMPAGNATEUR
+    ==================================================================== -->
+    <section id="screen-detail" class="hidden space-y-4">
+      
+      <!-- Zone 1 : 👤 Identité -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <!-- Partie toujours visible : Nom, Prénom, Sexe + Bouton déplier -->
+        <div onclick="toggleAccordion('acc-identite')" class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none">
+          <div>
+            <div class="flex items-center space-x-2">
+              <span class="text-lg">👤</span>
+              <h2 class="font-bold text-slate-900 text-base">
+                <span id="det-nom"></span> <span id="det-prenom"></span>
+                <span id="det-sexe-badge" class="ml-1.5 px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-800 font-semibold"></span>
+                <span id="det-inactif-badge" class="hidden ml-1.5 px-2 py-0.5 text-xs rounded-full bg-red-100 text-red-800 font-semibold">Inactif</span>
+              </h2>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Identité & coordonnées (Appuyer pour voir/masquer)</p>
+          </div>
+          <span id="icon-acc-identite" class="text-slate-400 transform transition-transform">▼</span>
+        </div>
+
+        <!-- Partie repliable -->
+        <div id="acc-identite" class="hidden p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm bg-white">
+          <div><span class="text-xs text-slate-400 block">Secteur</span><span id="det-secteur" class="font-medium"></span></div>
+          <div><span class="text-xs text-slate-400 block">Situation de famille</span><span id="det-situation" class="font-medium"></span></div>
+          <div><span class="text-xs text-slate-400 block">Mobile</span><a id="det-mobile" href="#" class="font-medium text-indigo-600 underline"></a></div>
+          <div><span class="text-xs text-slate-400 block">Téléphone fixe</span><span id="det-telephone" class="font-medium"></span></div>
+          <!-- FUTUR CHAMP EMAIL (À décommenter lorsque la colonne Email sera ajoutée au CSV) :
+          <div class="sm:col-span-2"><span class="text-xs text-slate-400 block">Email</span><a id="det-email" href="#" class="font-medium text-indigo-600 underline"></a></div>
+          -->
+          <div><span class="text-xs text-slate-400 block">Code postal & Ville</span><span id="det-cp-ville" class="font-medium"></span></div>
+          <div><span class="text-xs text-slate-400 block">Âge</span><span id="det-age" class="font-medium"></span></div>
+          <div><span class="text-xs text-slate-400 block">Cheminement Cté</span><span id="det-cheminement" class="font-medium"></span></div>
+          <div><span class="text-xs text-slate-400 block">Fraternité</span><span id="det-fraternite" class="font-medium"></span></div>
+          <div class="sm:col-span-2"><span class="text-xs text-slate-400 block">Langues</span><span id="det-langues" class="font-medium"></span></div>
+        </div>
+      </div>
+
+      <!-- Zone 2 : ✍️ Point -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div onclick="toggleAccordion('acc-point')" class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none">
+            <div class="flex items-center space-x-2">
+              <span class="text-lg">✍️</span>
+              <h2 id="title-zone-point" class="font-bold text-slate-900 text-sm sm:text-base">Point : dernier point le -</h2>
+            </div>
+            <span id="icon-acc-point" class="text-slate-400 transform transition-transform">▼</span>
+          </div>
+
+        <div id="acc-point" class="hidden p-4 space-y-4 text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <div>
+              <span class="text-xs text-slate-400 block">Type d'accompagnement (typeACC)</span>
+              <span id="det-typeACC" class="font-medium text-slate-800"></span>
+            </div>
+            <div>
+              <label for="inp-dateDernierPointACC" class="text-xs font-semibold text-indigo-900 block mb-1">Date du point annuel</label>
+              <input type="date" id="inp-dateDernierPointACC" onchange="marquerFicheModifiee()" class="w-full p-2 bg-white border border-slate-300 rounded-md text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label for="inp-difficultesACC" class="block text-xs font-semibold text-slate-700 uppercase mb-1">Observations / Difficultés rencontrées</label>
+            <textarea id="inp-difficultesACC" rows="3" oninput="marquerFicheModifiee()" placeholder="Notes libres sur le suivi, difficultés..." class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+
+          <div>
+            <label for="inp-charismesACC" class="block text-xs font-semibold text-slate-700 uppercase mb-1">Charismes / Points forts</label>
+            <textarea id="inp-charismesACC" rows="2" oninput="marquerFicheModifiee()" placeholder="Dons, profils d'accompagnés recommandés..." class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone 3 : 📆 Disponibilité -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div onclick="toggleAccordion('acc-dispos')" class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none">
+          <div class="flex items-center space-x-2 pr-2">
+            <span class="text-lg">📆</span>
+            <h2 id="title-zone-dispos" class="font-bold text-slate-900 text-sm sm:text-base">Disponibilités : Non renseignée</h2>
+          </div>
+          <span id="icon-acc-dispos" class="text-slate-400 transform transition-transform">▼</span>
+        </div>
+
+        <div id="acc-dispos" class="hidden p-4 space-y-4 text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="inp-dateActuelle" class="block text-xs font-semibold text-slate-700 mb-1">Date actuelle</label>
+              <input type="date" id="inp-dateActuelle" onchange="marquerFicheModifiee()" class="w-full p-2 border border-slate-300 rounded-md" />
+            </div>
+            <div>
+              <label for="inp-dispoActuelle" class="block text-xs font-semibold text-slate-700 mb-1">Disponibilité actuelle</label>
+              <input type="text" id="inp-dispoActuelle" oninput="marquerFicheModifiee()" placeholder="Ex: 1 place, Complet..." class="w-full p-2 border border-slate-300 rounded-md" />
+            </div>
+            <div>
+              <label for="inp-dateFuture" class="block text-xs font-semibold text-slate-700 mb-1">Date future</label>
+              <input type="date" id="inp-dateFuture" onchange="marquerFicheModifiee()" class="w-full p-2 border border-slate-300 rounded-md" />
+            </div>
+            <div>
+              <label for="inp-dispoFuture" class="block text-xs font-semibold text-slate-700 mb-1">Disponibilité future</label>
+              <input type="text" id="inp-dispoFuture" oninput="marquerFicheModifiee()" placeholder="Ex: 2 places en sept..." class="w-full p-2 border border-slate-300 rounded-md" />
+            </div>
+          </div>
+          <div>
+            <label for="inp-obsDispos" class="block text-xs font-semibold text-slate-700 mb-1">Observations disponibilités</label>
+            <textarea id="inp-obsDispos" rows="2" oninput="marquerFicheModifiee()" class="w-full p-2.5 border border-slate-300 rounded-lg"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone 4 : 👥 Accompagnés (Liste avec Inline Edit) -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div onclick="toggleAccordion('acc-accompagnes')" class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none">
+          <div class="flex items-center space-x-2">
+            <span class="text-lg">👥</span>
+            <h2 id="title-zone-accompagnes" class="font-bold text-slate-900 text-sm sm:text-base">Accompagnés : Nombre d'accompagnés 0</h2>
+          </div>
+          <span id="icon-acc-accompagnes" class="text-slate-400 transform transition-transform">▼</span>
+        </div>
+
+        <div id="acc-accompagnes" class="hidden divide-y divide-slate-200">
+          <!-- Rempli dynamiquement -->
+        </div>
+      </div>
+
+      <!-- Barre d'action fixe en bas à droite : Enregistrer -->
+      <div class="fixed bottom-4 right-4 z-20">
+        <button id="btn-save-detail" onclick="saveCurrentAccompagnateur()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold rounded-full shadow-lg flex items-center space-x-2 transition-all">
+          <span>💾</span>
+          <span>Enregistrer</span>
+        </button>
+      </div>
+    </section>
+
+
+ <!-- ===================================================================
+         ÉCRAN 3 : ADMINISTRATION
+    ==================================================================== -->
+    <section id="screen-admin" class="hidden space-y-4">
+
+      <!-- Bandeau d'état fixe : Version & Horodatages clés -->
+      <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 text-xs text-slate-600 space-y-1">
+        <p class="font-bold text-indigo-900">
+          Version <span id="adm-appVersion">-</span> mise à jour le <span id="adm-appVersionDate">-</span>
+        </p>
+        <p><strong>Dernière sauvegarde complète :</strong> <span id="adm-dateSauvegarde">-</span></p>
+        <p><strong>Dernière modification des données :</strong> <span id="adm-dateLastModif">-</span></p>
+      </div>
+
+      <!-- Zone 1 : ⤵️ Importer (CSV) -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div onclick="toggleAccordion('adm-import')" class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer">
+          <div class="flex items-center space-x-2">
+            <span class="text-lg">⤵️</span>
+            <h2 class="font-bold text-slate-900">Importer (Accompagnateurs / Disponibilités)</h2>
+          </div>
+          <span id="icon-adm-import" class="text-slate-400">▼</span>
+        </div>
+        <div id="adm-import" class="hidden p-4 space-y-4 text-sm">
+          <div class="bg-blue-50 text-blue-900 p-3 rounded-lg text-xs space-y-1">
+            <p><strong>Dernier import Accompagnateurs :</strong> <span id="adm-dateExtractionBDD">-</span></p>
+            <p><strong>Dernier import Disponibilités :</strong> <span id="adm-dateExportSuiviDA">-</span></p>
+          </div>
+
+          <!-- Import Accompagnateurs -->
+          <div class="border border-slate-200 rounded-lg p-3 space-y-3">
+            <h3 class="font-bold text-slate-800">1. Fichier Accompagnateurs (.CSV)</h3>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Date d'extraction d'Emma-connect (obligatoire) :</label>
+              <input type="date" id="inp-import-bdd-date" class="p-2 border border-slate-300 rounded-md text-sm" />
+            </div>
+            <div>
+              <input type="file" id="file-csv-acc" accept=".csv" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+            </div>
+            <button onclick="prepareImportAccompagnateurs()" class="w-full py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700">Importer les accompagnateurs</button>
+          </div>
+
+          <!-- Rapport Pré-fusion Accompagnateurs (Masqué par défaut) -->
+          <div id="pre-merge-report" class="hidden border-2 border-amber-400 bg-amber-50 rounded-lg p-4 space-y-3">
+            <h4 class="font-bold text-amber-900 flex items-center gap-1.5" id="pre-merge-title">📋 Rapport pré-fusion (Différences détectées)</h4>
+            <div id="pre-merge-content" class="text-xs space-y-2 max-h-64 overflow-y-auto bg-white p-3 rounded border border-amber-200"></div>
+            <div class="flex gap-2 pt-1">
+              <button id="btn-confirm-merge" onclick="confirmMergeAccompagnateurs()" class="flex-1 py-2 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700">✅ Confirmer la fusion</button>
+              <button onclick="cancelMerge()" class="px-4 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300">Annuler</button>
+            </div>
+          </div>
+
+          <!-- Import Disponibilités -->
+          <div class="border border-slate-200 rounded-lg p-3 space-y-3">
+            <h3 class="font-bold text-slate-800">2. Fichier Disponibilités (.CSV)</h3>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Date de l'export Suivi DA :</label>
+              <input type="date" id="inp-import-suivida-date" class="p-2 border border-slate-300 rounded-md text-sm" />
+            </div>
+            <div>
+              <input type="file" id="file-csv-dispos" accept=".csv" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+            </div>
+            <button onclick="prepareImportDisponibilites()" class="w-full py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700">Importer les disponibilités récentes</button>
+          </div>
+
+          <!-- Rapport Pré-fusion Disponibilités (Masqué par défaut) -->
+          <div id="pre-merge-dispos-report" class="hidden border-2 border-amber-400 bg-amber-50 rounded-lg p-4 space-y-3">
+            <h4 class="font-bold text-amber-900 flex items-center gap-1.5">📋 Rapport pré-fusion (Disponibilités)</h4>
+            <div id="pre-merge-dispos-content" class="text-xs space-y-2 max-h-64 overflow-y-auto bg-white p-3 rounded border border-amber-200"></div>
+            <div class="flex gap-2 pt-1">
+              <button onclick="confirmMergeDisponibilites()" class="flex-1 py-2 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700">✅ Confirmer l'import valide</button>
+              <button onclick="cancelDisposMerge()" class="px-4 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg hover:bg-slate-300">Annuler</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone 2 : ⤴️ Exporter (CSV) -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div onclick="toggleAccordion('adm-export')" class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer">
+          <div class="flex items-center space-x-2">
+            <span class="text-lg">⤴️</span>
+            <h2 class="font-bold text-slate-900">Exporter (Accompagnés / Disponibilités + récentes)</h2>
+          </div>
+          <span id="icon-adm-export" class="text-slate-400">▼</span>
+        </div>
+        <div id="adm-export" class="hidden p-4 space-y-4 text-sm">
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-slate-800">Point Accompagnés</span>
+              <span class="text-xs text-slate-500">Dernier export : <strong id="adm-dateExportAccompagnes">-</strong></span>
+            </div>
+            <p class="text-xs text-slate-600">Liste réelle des tous les accompagnés (dont ceux qui se sont arrêtés), à communiquer au DA pour MàJ Emma-connect.</p>
+            <button onclick="exportPointAccompagnesCSV()" class="w-full py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700">Exporter Point Accompagnés</button>
+          </div>
+
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-slate-800">Disponibilités récentes</span>
+              <span class="text-xs text-slate-500">Dernier export : <strong id="adm-dateExportDispos">-</strong></span>
+            </div>
+            <p class="text-xs text-slate-600">Pour MàJ des disponibilités partagées (dans Suivi DA)</p>
+            <button onclick="exportDisponibilitesCSV()" class="w-full py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700">Exporter Disponibilités</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone 3 : 💾 Sauvegarder / Restaurer / Réinitialiser -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div onclick="toggleAccordion('adm-backup')" class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer">
+          <div class="flex items-center space-x-2">
+            <span class="text-lg">💾</span>
+            <h2 class="font-bold text-slate-900">Sauvegarder & Restaurer</h2>
+          </div>
+          <span id="icon-adm-backup" class="text-slate-400">▼</span>
+        </div>
+
+          <button onclick="exportBackupJSON()" class="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700 shadow-sm">
+               💾     Sauvegarder toute la base
+          </button>
+
+          <div class="pt-3 border-t border-slate-200 space-y-2">
+            <label class="block font-bold text-slate-800">Restaurer la base depuis un fichier JSON</label>
+            <input type="file" id="file-json-restore" accept=".json" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700" />
+            <button onclick="restoreBackupJSON()" class="w-full py-2 bg-slate-700 text-white font-semibold rounded-lg hover:bg-slate-800">
+              🔄     Restaurer la sauvegarde
+            </button>
+          </div>
+          <!-- Bouton de réinitialisation totale -->
+          <div class="pt-3 border-t border-slate-200 space-y-2">
+            <label class="block font-bold text-slate-800">Réinitialiser complètement l'app et sa base</label>
+            <button onclick="reinitialiserRespACC()" class="w-full py-2.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center space-x-2">
+              <span>⚠️</span>
+              <span>Réinitialiser respACC</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone 4 : 🎛️ Paramètres & Gestion des Dossiers Mac -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div onclick="toggleAccordion('adm-params')" class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer">
+          <div class="flex items-center space-x-2">
+            <span class="text-lg">🎛️</span>
+            <h2 class="font-bold text-slate-900">Paramètres</h2>
+          </div>
+          <span id="icon-adm-params" class="text-slate-400">▼</span>
+        </div>
+        <div id="adm-params" class="hidden p-4 space-y-4 text-sm">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nom du RespACC</label>
+            <input type="text" id="param-nomRespACC" oninput="this.value = this.value.toUpperCase(); marquerParametresModifies();" class="w-full p-2 border border-slate-300 rounded-md uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Prénom du RespACC</label>
+            <input type="text" id="param-prenomRespACC" oninput="marquerParametresModifies()" class="w-full p-2 border border-slate-300 rounded-md" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Secteur du RespACC</label>
+            <select id="param-secteurRespACC" onchange="marquerParametresModifies()" class="w-full p-2 bg-white border border-slate-300 rounded-md"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Durée maximum recommandée d'un accompagnement (années)</label>
+            <input type="number" id="param-dureeMaxACC" oninput="marquerParametresModifies()" class="w-full p-2 border border-slate-300 rounded-md" />
+          </div>
+
+          <!-- Configuration des deux dossiers de destination sur Mac (API File System Access) -->
+          <div class="pt-3 border-t border-slate-200 space-y-3">
+            <p class="text-xs font-bold text-slate-700 uppercase tracking-wider">Dossiers de destination sur Mac</p>
+            
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="block text-xs font-semibold text-slate-700">Dossier de Sauvegarde</span>
+                <span id="param-dossierSauvegarde-label" class="block text-xs text-slate-500 truncate">Non défini</span>
+              </div>
+              <button type="button" onclick="configurerDossier('sauvegarde')" class="shrink-0 px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-md text-xs font-semibold hover:bg-indigo-100">
+                📁 Choisir
+              </button>
+            </div>
+
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="block text-xs font-semibold text-slate-700">Dossier d'Export</span>
+                <span id="param-dossierExport-label" class="block text-xs text-slate-500 truncate">Non défini</span>
+              </div>
+              <button type="button" onclick="configurerDossier('export')" class="shrink-0 px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-md text-xs font-semibold hover:bg-indigo-100">
+                📁 Choisir
+              </button>
+            </div>
+          </div>
+
+          <!-- Bouton intégré dans la zone Paramètres -->
+          <div class="pt-3 border-t border-slate-200">
+            <button onclick="saveAdminParams()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center space-x-2">
+               <span>Enregistrer</span>
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" xmlns="http://w3.org">
+                <path d="M5.1 3.3C4.1 2.7 3 3.6 3.3 4.7L5.2 11.2H12.5C12.9 11.2 13.3 11.6 13.3 12C13.3 12.4 12.9 12.8 12.5 12.8H5.2L3.3 19.3C3 20.4 4.1 21.3 5.1 20.7L20.3 13.2C21.3 12.7 21.3 11.3 20.3 10.8L5.1 3.3Z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- =====================================================================
+       LOGIQUE JAVASCRIPT
+  ====================================================================== -->
+  <script>
+    /*************************************************************************
+     * 1. CONFIGURATION & ÉTAT GLOBAL EN MÉMOIRE
+     *************************************************************************/
+    const APP_VERSION = "2.1";
+    const APP_VERSION_DATE = "2026-12-08";
+    const DB_NAME = "RespACC_DB";
+    const DB_VERSION = 1;
+    let db = null;
+
+    // Données chargées en mémoire pour accès instantané
+    let allAccompagnateurs = [];
+    let params = {
+      id: "config",
+      dateExtractionBDD: "",
+      dateExportSuiviDA: "",
+      dateModifAccompagnes: "",
+      dateModifDispos: "",
+      dateExportAccompagnés: "",
+      dateExportDispos: "",
+      dateSauvegarde: "",
+      dateLastModif: "",
+      nomRespACC: "",
+      prenomRespACC: "",
+      secteurRespACC: "",
+      dureeMaxACC: 6,
+      listeSecteurs: ["Paris Trinité", "Paris Saint Paul", "Paris-Pôle jeunes", "Détaché", "NA"],
+      listeTypeACC: ["seul", "couples", "consacres", "pretres", "seminaristes"],
+      listeSexe: ["H", "F"],
+      listeSituationFamille: ["Seul(e)", "Marié(e)", "Veuf(ve)", "Consacré(e)", "Prêtre"],
+      // État mémorisé du filtre secteur
+      lastFilterSecteur: "",
+      lastFilterSecteurMode: "IN",
+      // Handles File System Access API stockés dans les paramètres
+      dossierSauvegarde: null,
+      dossierExport: null
+    };
+
+    // État de navigation & formulaires
+    let currentScreen = "main";
+    let mainScrollPosition = 0;
+    let currentAccompagnateurIndex = null;
+    let currentAccompagnésTemp = []; // ➔ Copie de travail pour les in-line edits
+    let ficheDetailModifiee = false;
+    let parametresModifies = false;
+    let pendingMergeData = null; // Stocke la fusion CSV Accompagnateurs en attente
+    let pendingDisposMergeData = null; // Stocke la fusion CSV Dispos en attente
+
+    /*************************************************************************
+     * 2. INITIALISATION INDEXEDDB
+     *************************************************************************/
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+        request.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains("Accompagnateur")) {
+            database.createObjectStore("Accompagnateur", { keyPath: "indexAccompagnateur" });
+          }
+          if (!database.objectStoreNames.contains("Paramétrages")) {
+            database.createObjectStore("Paramétrages", { keyPath: "id" });
+          }
+        };
+
+        request.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    async function loadAllFromDB() {
+      return new Promise((resolve) => {
+        const tx = db.transaction(["Accompagnateur", "Paramétrages"], "readonly");
+        const accReq = tx.objectStore("Accompagnateur").getAll();
+        const paramReq = tx.objectStore("Paramétrages").get("config");
+
+        tx.oncomplete = () => {
+          allAccompagnateurs = accReq.result || [];
+          if (paramReq.result) {
+            params = { ...params, ...paramReq.result };
+          }
+          resolve();
+        };
+      });
+    }
+
+    async function saveParamsToDB() {
+      return new Promise((resolve) => {
+        const tx = db.transaction(["Paramétrages"], "readwrite");
+        tx.objectStore("Paramétrages").put(params);
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    async function saveAllAccompagnateursToDB(list) {
+      return new Promise((resolve) => {
+        const tx = db.transaction(["Accompagnateur"], "readwrite");
+        const store = tx.objectStore("Accompagnateur");
+        store.clear();
+        list.forEach(item => store.put(item));
+        tx.oncomplete = () => {
+          allAccompagnateurs = list;
+          resolve();
+        };
+      });
+    }
+
+    async function putSingleAccompagnateurToDB(acc) {
+      return new Promise((resolve) => {
+        const tx = db.transaction(["Accompagnateur"], "readwrite");
+        tx.objectStore("Accompagnateur").put(acc);
+        tx.oncomplete = () => {
+          const idx = allAccompagnateurs.findIndex(a => a.indexAccompagnateur === acc.indexAccompagnateur);
+          if (idx >= 0) allAccompagnateurs[idx] = acc;
+          resolve();
+        };
+      });
+    }
+
+    /*************************************************************************
+     * GESTION DE L'API FILE SYSTEM ACCESS POUR LES DOSSIERS MAC
+     *************************************************************************/
+    async function configurerDossier(type) {
+      if (!("showDirectoryPicker" in window)) {
+        alert("L'API File System Access n'est pas supportée par ce navigateur. Les fichiers iront dans Téléchargements.");
+        return;
+      }
+      try {
+        const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+        if (type === 'sauvegarde') {
+          params.dossierSauvegarde = handle;
+          document.getElementById('param-dossierSauvegarde-label').innerText = `📁 ${handle.name}`;
+          alert(`Dossier de sauvegarde lié : ${handle.name}`);
+        } else if (type === 'export') {
+          params.dossierExport = handle;
+          document.getElementById('param-dossierExport-label').innerText = `📁 ${handle.name}`;
+          alert(`Dossier d'export lié : ${handle.name}`);
+        }
+        await saveParamsToDB();
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          console.log("Sélection annulée ou erreur.", err);
+        }
+      }
+    }
+
+    async function ecrireFichierDansDossier(handle, nomFichier, contenu, mimeType) {
+      const options = { mode: 'readwrite' };
+      if ((await handle.queryPermission(options)) !== 'granted') {
+        if ((await handle.requestPermission(options)) !== 'granted') {
+          throw new Error("Permission refusée pour accéder au dossier.");
+        }
+      }
+      const fileHandle = await handle.getFileHandle(nomFichier, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(new Blob(["\uFEFF" + contenu], { type: mimeType }));
+      await writable.close();
+    }
+
+    async function sauvegarderOuTelechargerFichier(content, filename, mimeType, targetType) {
+      let handle = targetType === 'sauvegarde' ? params.dossierSauvegarde : params.dossierExport;
+
+      // Si l'API File System Access est dispo et qu'un dossier est lié
+      if ("showDirectoryPicker" in window && handle) {
+        try {
+          await ecrireFichierDansDossier(handle, filename, content, mimeType);
+          alert(`Enregistré avec succès dans votre dossier dédié :\n${filename}`);
+          return;
+        } catch (err) {
+          console.warn("Erreur écriture dossier, repli téléchargement standard :", err);
+        }
+      }
+
+      // Repli si pas de dossier configuré ou navigateur mobile (iPhone)
+      const blob = new Blob(["\uFEFF" + content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /*************************************************************************
+     * UTILITAIRES DE DATES ET CSV
+     *************************************************************************/
+    function getTodayISO() { return new Date().toISOString().split("T")[0]; }
+    function formatDateShort(isoDate) {
+      if (!isoDate) return "";
+      const parts = isoDate.split("-");
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0].slice(2)}` : isoDate;
+    }
+    // NOUVELLE FONCTION pour l'horodatage complet (ex: 2026-06-07T14:35:00)
+    function getNowISO() {
+      return new Date().toISOString();
+    }
+
+    // NOUVELLE FONCTION pour les noms de fichiers avec l'heure (ex: 2026.06.07_14h35)
+    function formatTimestampFilename() {
+      const now = new Date();
+      const datePart = getTodayISO().replace(/-/g, ".");
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      return `${datePart}_${hours}h${minutes}`;
+    }
+    function formatDateFull(isoDate) {
+      if (!isoDate) return "-";
+      const parts = isoDate.split("-");
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
+    }
+
+    //fonction d'affichage pour formater une date/heure ISO de façon lisible (ex: 07/06/2026 à 14:35)
+    function formatDateTimeFull(isoString) {
+      if (!isoString) return "-";
+      const d = new Date(isoString);
+      if (isNaN(d.getTime())) return formatDateFull(isoString); // Rétrocompatibilité si ancienne date simple
+      const datePart = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+      const timePart = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      return `${datePart} à ${timePart}`;
+    }
+    function formatDateFilename(isoDate) { return (isoDate || getTodayISO()).replace(/-/g, "."); }
+
+    // Calcul de l'année scolaire en cours (01/09/N au 31/08/N+1)
+    function getCurrentSchoolYearBounds() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth() + 1;
+      const startYear = month >= 9 ? year : year - 1;
+      return { start: `${startYear}-09-01`, end: `${startYear + 1}-08-31`, label: `(${startYear}/${startYear + 1})` };
+    }
+
+    // Convertit une date CSV (JJ/MM/AAAA ou AAAA-MM-JJ) en ISO AAAA-MM-JJ
+    function normalizeCSVDate(str) {
+      if (!str) return "";
+      const clean = str.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean;
+      const m = clean.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : clean;
+    }
+
+    /**
+     * Parsing du champ "Accompagné" :
+     * Format : "NOM1 Prénom1 (durée1) NOM2 Prénom2 (durée2)"
+     * Séparation NOM (MAJUSCULES) / Prénom (Minuscules) / (durée entière)
+     * intègre la prise en compte correcte des noms maritaux entre parenthèses (ex: (NÉE DURAND), (DUPOND))
+     * et la détection d'échec de format
+     */
+
+  function parseAccompagnesString(rawStr, dureeMaxLimit) {
+      if (!rawStr || !rawStr.trim()) return { results: [], hasParsingError: false };
+      const results = [];
+      let hasParsingError = false;
+
+      // ➔ Expression régulière améliorée : autorise les parenthèses non numériques (noms maritaux comme (NÉE OLIVIER) ou (PIGANEAU))
+      const regex = /((?:[^()]|\([^0-9][^)]*\))+?)\s*\((\d+)\)(\s*Retrait provisoire)?/g;
+      let match;
+      let lastIndex = 0;
+      let matchedAny = false;
+
+      while ((match = regex.exec(rawStr)) !== null) {
+        matchedAny = true;
+        
+        // Vérifie s'il y a du texte non formaté entre les blocs
+        const intervening = rawStr.substring(lastIndex, match.index).trim();
+        if (intervening.length > 0) {
+          hasParsingError = true;
+          results.push({
+            nomAccompagné: intervening,
+            prénomAccompagné: `<span class="text-red-600 font-semibold">(erreur format)</span>`,
+            duréeACC: 0,
+            duréeMax: 0,
+            étatACC: 1
+          });
+        }
+        lastIndex = regex.lastIndex;
+
+        let block = match[1].trim();
+        const duree = parseInt(match[2], 10);
+        const hasRetraitProvisoire = !!match[3];
+        // ➔ État : 1 = En cours, 2 = Retrait provisoire, 0 = Arrêté
+        const etatInitial = hasRetraitProvisoire ? 2 : 1;
+
+        const tokens = block.split(/\s+/);
+        let tokensNom = [];
+        let tokensPrenom = [];
+        let foundPrenom = false;
+        let inParenthesis = false;
+        let blockHasError = false;
+
+        // Vérifie si le premier token commence par une minuscule
+        if (tokens.length > 0) {
+          const firstToken = tokens[0];
+          const firstHasLowercase = /[a-zàâäéèêëîïôöùûüç]/.test(firstToken);
+          if (firstHasLowercase && !firstToken.startsWith("(")) {
+            blockHasError = true;
+          }
+        }
+
+        for (let i = 0; i < tokens.length; i++) {
+          const token = tokens[i];
+          const hasLowercase = /[a-zàâäéèêëîïôöùûüç]/.test(token);
+
+          if (!foundPrenom) {
+            if (!hasLowercase || token.startsWith("(") || token.endsWith(")") || inParenthesis) {
+              tokensNom.push(token);
+              if (token.includes("(") && !token.includes(")")) inParenthesis = true;
+              else if (token.includes(")") && !token.includes("(")) inParenthesis = false;
+            } else {
+              foundPrenom = true;
+              tokensPrenom.push(token);
+            }
+          } else {
+            tokensPrenom.push(token);
+          }
+        }
+
+        if (tokensPrenom.length === 0 && tokensNom.length > 1) {
+          tokensPrenom.push(tokensNom.pop());
+        }
+
+        if (blockHasError) {
+          hasParsingError = true;
+          results.push({
+            nomAccompagné: block,
+            prénomAccompagné: `<span class="text-red-600 font-semibold">(erreur format)</span>`,
+            duréeACC: duree,
+            duréeMax: duree > dureeMaxLimit ? 1 : 0,
+            étatACC: etatInitial
+          });
+        } else {
+          results.push({
+            nomAccompagné: tokensNom.join(" "),
+            prénomAccompagné: tokensPrenom.join(" "),
+            duréeACC: duree,
+            duréeMax: duree > dureeMaxLimit ? 1 : 0,
+            étatACC: etatInitial
+          });
+        }
+      }
+
+      // S'il n'y a eu AUCUN match valide du tout (ex: que du texte brut sans parenthèses/durées)
+    if (!matchedAny) {
+        hasParsingError = true;
+        results.push({
+          nomAccompagné: rawStr.trim(),
+          prénomAccompagné: `<span class="text-red-600 font-semibold">(erreur format)</span>`,
+          duréeACC: 0,
+          duréeMax: 0,
+          étatACC: 1
+        });
+      } else {
+        // Vérifie s'il reste du texte non formaté à la fin (trailing)
+        const trailing = rawStr.substring(lastIndex).trim();
+        if (trailing.length > 0) {
+          hasParsingError = true;
+          results.push({
+            nomAccompagné: trailing,
+            prénomAccompagné: `<span class="text-red-600 font-semibold">(erreur format)</span>`,
+            duréeACC: 0,
+            duréeMax: 0,
+            étatACC: 1
+          });
+        }
+      }
+
+      return { results, hasParsingError };
+    }
+
+    // Parseur CSV générique (gère les séparateurs ; ou , et les guillemets)
+    function parseCSV(text) {
+      const firstLine = text.split(/\r?\n/)[0] || "";
+      const delimiter = firstLine.includes(";") ? ";" : ",";
+      const rows = [];
+      let curRow = [], curVal = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i], nextChar = text[i + 1];
+        if (char === '"') {
+          if (inQuotes && nextChar === '"') { curVal += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (char === delimiter && !inQuotes) {
+          curRow.push(curVal.trim()); curVal = "";
+        } else if ((char === "\n" || (char === "\r" && nextChar === "\n")) && !inQuotes) {
+          if (char === "\r") i++;
+          curRow.push(curVal.trim());
+          if (curRow.some(c => c !== "")) rows.push(curRow);
+          curRow = []; curVal = "";
+        } else { curVal += char; }
+      }
+      if (curVal !== "" || curRow.length > 0) {
+        curRow.push(curVal.trim());
+        if (curRow.some(c => c !== "")) rows.push(curRow);
+      }
+      if (rows.length < 2) return [];
+      const headers = rows[0].map(h => h.replace(/^\uFEFF/, "").trim());
+      return rows.slice(1).map(row => {
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h] = row[idx] !== undefined ? row[idx] : ""; });
+        return obj;
+      });
+    }
+
+    // Génération de synthèse des disponibilités
+    function computeDispoSummary(acc) {
+      const parts = [];
+      if (acc.dispoActuelle) parts.push(`${acc.dispoActuelle}${acc.dateActuelle ? " (" + formatDateShort(acc.dateActuelle) + ")" : ""}`);
+      if (acc.dispoFuture) parts.push(`${acc.dispoFuture}${acc.dateFuture ? " (" + formatDateShort(acc.dateFuture) + ")" : ""}`);
+      return parts.length > 0 ? parts.join(" | ") : "Non renseignée";
+    }
+
+    /*************************************************************************
+     * IMPORT & FUSION CSV
+     *************************************************************************/
+      /** Fonction prepareImportAccompagnateurs
+      * intègre :
+      * - Le comptage du nombre total de différences/modifications détectées.
+      * - La section dédiée aux anomalies (écart sur le champ Nbr, échec de parsing avec remplacement par INCONNU, inconnu (erreur format), 0, 
+      * et passage en inactif pour Retrait provisoire.
+      * - double confirmation lorsque l'on tente d'importer des données d'accompagnateurs plus anciennes ou égales à celles déjà en mémoire
+      **/
+      function prepareImportAccompagnateurs() {
+      const fileInput = document.getElementById("file-csv-acc");
+      const bddDate = document.getElementById("inp-import-bdd-date").value;
+      
+      if (!bddDate) {
+        alert("Veuillez renseigner la date d'extraction d'Emma-connect.");
+        return;
+      }
+      if (!fileInput.files || fileInput.files.length === 0) {
+        alert("Veuillez sélectionner le fichier CSV des Accompagnateurs.");
+        return;
+      }
+      // ➔ GARDE-FOU : Vérification si la date importée est <= à la date actuelle en base
+      if (params.dateExtractionBDD && bddDate <= params.dateExtractionBDD) {
+        const msg = `⚠️ Attention :\n\nLa date d'extraction que vous tentez d'importer (${bddDate}) est antérieure ou égale à la dernière extraction déjà chargée (${params.dateExtractionBDD}).\n\nVoulez-vous vraiment forcer cet import ?`;
+        if (!confirm(msg)) return;
+        if (!confirm("Dernière confirmation : risquez-vous d'écraser des données plus récentes ?")) return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const rows = parseCSV(e.target.result);
+        if (rows.length === 0) {
+          alert("Le fichier CSV semble vide ou mal formaté.");
+          return;
+        }
+
+        const existingMap = new Map(allAccompagnateurs.map(a => [a.indexAccompagnateur, a]));
+        const seenIndexes = new Set();
+        const mergedList = [];
+        const reportItems = [];
+        const anomalyItems = [];
+        const warningItems = []; // ➔ Catégorie Avertissements (Retraits provisoires)
+        let newAccCount = 0;
+        let anomalyCount = 0;
+        let warningCount = 0;
+
+        // NOTE POUR ÉVOLUTION FUTURE (Changement de nom marital) :
+        // On pourra croiser existing.FCID === row["FC ID"] si l'indexAccompagnateur n'est pas trouvé
+        // afin de récupérer l'historique d'une accompagnatrice ayant changé de nom.
+
+        rows.forEach(row => {
+          const nom = (row["Nom"] || "").trim();
+          const prenom = (row["Prénom"] || "").trim();
+          const indexAcc = (row["Nom et Prénom"] || `${nom} ${prenom}`).trim();
+          if (!indexAcc) return;
+
+          seenIndexes.add(indexAcc);
+          const fcid = row["FC ID"] || "";
+          const existing = existingMap.get(indexAcc);
+          const rawAccompagnes = row["Accompagné"] || "";
+          const declaredNbr = parseInt(row["Nbr"] || "0", 10);
+
+          // 1. Parsing avec extraction granulaire (valides + erreurs isolées)
+          const parseResult = parseAccompagnesString(rawAccompagnes, params.dureeMaxACC);
+          let parsedAccompagnes = parseResult.results;
+
+          // Compte combien de fragments en erreur ont été générés
+          const formatErrorsCount = parsedAccompagnes.filter(c => c.prénomAccompagné.includes("erreur format")).length;
+
+          if (rawAccompagnes.trim() !== "" && parseResult.hasParsingError) {
+            anomalyItems.push(`❌ <strong>Anomalie de format "Accompagné"</strong> pour ${nom} ${prenom} : ${formatErrorsCount} fragment(s) incorrect(s) détecté(s) ("${rawAccompagnes}"). Les éléments valides ont été extraits.`);
+            anomalyCount += formatErrorsCount;
+          }
+
+          // 2. Anomalie sur le champ Nbr
+          if (rawAccompagnes.trim() !== "" && declaredNbr !== parsedAccompagnes.length) {
+            anomalyItems.push(`⚠️ <strong>Anomalie Nbr</strong> pour ${nom} ${prenom} : Nbr déclaré (${declaredNbr}) diffère du nombre total détecté (${parsedAccompagnes.length}).`);
+            anomalyCount++;
+          }
+
+          // 3. Gestion du Retrait provisoire Accompagnateur -> Avertissement
+          const cheminement = row["Cheminement Cté"] || "";
+          const isRetraitProvisoire = cheminement === "Retrait provisoire";
+          const statutInitial = isRetraitProvisoire ? 0 : 1;
+
+          // ➔ Vérifie si l'accompagnateur était DÉJÀ en retrait provisoire en base
+          const wasAlreadyRetrait = existing && existing.cheminementCO === "Retrait provisoire";
+
+          // On n'ajoute l'avertissement que s'il s'agit d'un NOUVEAU passage en retrait provisoire
+          if (isRetraitProvisoire && !wasAlreadyRetrait) {
+            warningItems.push(`⚠️ <strong>Retrait provisoire (Accompagnateur) :</strong> ${nom} ${prenom} (passé inactif).`);
+            warningCount++;
+          }
+
+          // Détection des retraits provisoires dans les accompagnés importés (uniquement si non connus déjà ainsi)
+          parsedAccompagnes.forEach(child => {
+            if (child.étatACC === 2) {
+              const oldChild = existing ? (existing.listeAccompagnés || []).find(c => `${c.nomAccompagné}|${c.prénomAccompagné}` === `${child.nomAccompagné}|${child.prénomAccompagné}`) : null;
+              const wasAlreadyChildRetrait = oldChild && oldChild.étatACC === 2;
+
+              if (!wasAlreadyChildRetrait) {
+                warningItems.push(`🟠 <strong>Retrait provisoire (Accompagné) :</strong> ${child.nomAccompagné} ${child.prénomAccompagné} pour ${nom} ${prenom}.`);
+                warningCount++;
+              }
+            }
+          });
+
+          if (!existing) {
+            // Nouvel accompagnateur
+            reportItems.push(`🟢 <strong>Nouvel accompagnateur :</strong> ${nom} ${prenom} (FCID: ${fcid || "N/A"})${isRetraitProvisoire ? " - <span class='text-red-600 font-bold'>inactif (Retrait provisoire)</span>" : ""}`);
+            newAccCount++;
+
+            mergedList.push({
+              indexAccompagnateur: indexAcc,
+              nom: nom,
+              prénom: prenom,
+              sexe: row["H/F"] || "",
+              mobile: row["Mobile"] || "",
+              telephone: row["Téléphone"] || "",
+              // email: row["Email"] || "", // <-- FUTUR CHAMP EMAIL
+              province: row["Province"] || "",
+              secteur: row["Secteur"] || "",
+              cp: row["Code postal"] || "",
+              ville: row["Ville"] || "",
+              cheminementCO: cheminement,
+              fraternite: row["Fraternité"] || "",
+              situationFamille: row["Situation de famille"] || "",
+              age: row["Âge"] || "",
+              langues: row["LANGUE"] || "",
+              FCID: fcid,
+              typeACC: row["TYPE ACC."] || "",
+              référent: row["Référent"] || "",
+              nbAccompagnés: declaredNbr || parsedAccompagnes.length,
+              listeAccompagnés: parsedAccompagnes,
+              // Champs Disponibilités (initialisés vides)
+              dateActuelle: "",
+              dispoActuelle: "",
+              dateFuture: "",
+              dispoFuture: "",
+              obsDispos: "",
+              disponibilites: "Non renseignée",
+              // Champs propres Web-App
+              dateDernierPointACC: "",
+              difficultesACC: "",
+              charismesACC: "",
+              étatAccompagnateur: statutInitial
+            });
+          } else {
+            // Accompagnateur existant : Fusion avec règles métier
+            const oldAccMap = new Map((existing.listeAccompagnés || []).map(c => [`${c.nomAccompagné}|${c.prénomAccompagné}`, c]));
+            const newAccKeys = new Set();
+
+            const finalAccompagnes = parsedAccompagnes.map(newChild => {
+              const key = `${newChild.nomAccompagné}|${newChild.prénomAccompagné}`;
+              newAccKeys.add(key);
+              const oldChild = oldAccMap.get(key);
+
+              if (!oldChild) {
+                reportItems.push(`➕ <strong>Nouvel accompagné</strong> pour ${nom} ${prenom} : ${newChild.nomAccompagné} ${newChild.prénomAccompagné}`);
+                return newChild;
+              } else {
+                // RÈGLES DE FUSION POUR LES ÉTATS :
+                // 1. Si le CSV indique "retrait provisoire" (état 2), il écrase l'info locale (même arrêt ou en cours)
+                if (newChild.étatACC === 2) {
+                  return newChild;
+                }
+                // 2. Si le CSV indique un état normal (1) mais que localement c'était en retrait provisoire (2) et non traité, on conserve le retrait provisoire local tant que l'admin ne l'a pas validé
+                if (oldChild.étatACC === 2 && newChild.étatACC === 1) {
+                  return { ...newChild, étatACC: 2 };
+                }
+                // 3. Si arrêté dans la web-app (0), on conserve 0
+                return {
+                  ...newChild,
+                  étatACC: oldChild.étatACC === 0 ? 0 : newChild.étatACC
+                };
+              }
+            });
+
+            // Vérifier les accompagnés absents du CSV ou arrêtés
+            (existing.listeAccompagnés || []).forEach(oldChild => {
+              const key = `${oldChild.nomAccompagné}|${oldChild.prénomAccompagné}`;
+              if (!newAccKeys.has(key)) {
+                // Disparu du CSV (Arrêt dans Emma-connect)
+                // RÈGLE : Si l'état local était "retrait provisoire" (2), c'est une anomalie nécessitant vérification avant disparition
+                if (oldChild.étatACC === 2) {
+                  anomalyItems.push(`❌ <strong>Vérifier cette information auprès de l'accompagnateur (${nom} ${prenom}) :</strong> L'accompagné ${oldChild.nomAccompagné} ${oldChild.prénomAccompagné} passe à l'arrêt dans Emma-connect alors qu'il était en "Retrait provisoire" localement.`);
+                  anomalyCount++;
+                } else {
+                  reportItems.push(`➖ <strong>Arrêt accompagné (traité dans Emma-connect)</strong> pour ${nom} ${prenom} : ${oldChild.nomAccompagné} ${oldChild.prénomAccompagné}`);
+                }
+              } else if (oldChild.étatACC === 0) {
+                // Toujours présent dans le CSV mais arrêté localement -> Arrêt non encore fait par le DA
+                reportItems.push(`⚠️ <strong>Arrêt accompagné (non traité dans Emma-connect)</strong> pour ${nom} ${prenom} : ${oldChild.nomAccompagné} ${oldChild.prénomAccompagné}`);
+              }
+            });
+
+            // Les données Identité + typeACC + référent de la BDD s'imposent
+            mergedList.push({
+              ...existing,
+              nom: nom,
+              prénom: prenom,
+              sexe: row["H/F"] || "",
+              mobile: row["Mobile"] || "",
+              telephone: row["Téléphone"] || "",
+              // email: row["Email"] || existing.email || "", // <-- FUTUR CHAMP EMAIL
+              province: row["Province"] || "",
+              secteur: row["Secteur"] || "",
+              cp: row["Code postal"] || "",
+              ville: row["Ville"] || "",
+              cheminementCO: cheminement,
+              fraternite: row["Fraternité"] || "",
+              situationFamille: row["Situation de famille"] || "",
+              age: row["Âge"] || "",
+              langues: row["LANGUE"] || "",
+              FCID: fcid,
+              typeACC: row["TYPE ACC."] || "",
+              référent: row["Référent"] || "",
+              nbAccompagnés: declaredNbr || finalAccompagnes.length,
+              listeAccompagnés: finalAccompagnes,
+              étatAccompagnateur: isRetraitProvisoire ? 0 : 1
+            });
+          }
+        });
+
+        // Accompagnateurs disparus du CSV -> Passent à étatAccompagnateur = 0 (Inactif)
+        allAccompagnateurs.forEach(existing => {
+          if (!seenIndexes.has(existing.indexAccompagnateur)) {
+            if (existing.étatAccompagnateur !== 0) {
+              reportItems.push(`⚠️ <strong>Arrêt accompagnateur (passé inactif) :</strong> ${existing.nom} ${existing.prénom}`);
+            }
+            mergedList.push({
+              ...existing,
+              étatAccompagnateur: 0
+            });
+          }
+        });
+
+        pendingMergeData = { bddDate, mergedList };
+
+        // Construction du rapport affichant les nouveaux accompagnateurs et les anomalies
+        const reportDiv = document.getElementById("pre-merge-content");
+        let htmlContent = `
+          <div class="mb-3 space-y-1 font-bold text-slate-700 pb-2 border-b border-amber-200">
+            <p>🟢 Nouveaux accompagnateurs : <span class="text-indigo-600">${newAccCount}</span></p>
+            <p>🟠 Nombre d'avertissements : <span class="text-amber-600">${warningCount}</span></p>
+            <p>⚠️ Nombre d'anomalies : <span class="text-red-600">${anomalyCount}</span></p>
+          </div>
+        `;
+
+        if (warningItems.length > 0) {
+          htmlContent += `<div class="mb-2 font-semibold text-amber-800">Avertissements (Retraits provisoires) :</div><ul class="space-y-1 pl-2 mb-3 text-amber-900">${warningItems.map(i => `<li>${i}</li>`).join("")}</ul>`;
+        }
+        if (anomalyItems.length > 0) {
+          htmlContent += `<div class="mb-2 font-semibold text-red-800">Anomalies détectées :</div><ul class="space-y-1 pl-2 mb-3 text-red-900">${anomalyItems.map(i => `<li>${i}</li>`).join("")}</ul>`;
+        }
+        if (reportItems.length > 0) {
+          htmlContent += `<div class="mb-1 font-semibold text-slate-800">Modifications et détails :</div><ul class="space-y-1 pl-2">${reportItems.map(i => `<li>${i}</li>`).join("")}</ul>`;
+        }
+
+        reportDiv.innerHTML = htmlContent;
+        document.getElementById("pre-merge-report").classList.remove("hidden");
+      };
+      reader.readAsText(fileInput.files[0], "UTF-8");
+    }
+
+    async function confirmMergeAccompagnateurs() {
+      if (!pendingMergeData) return;
+      await saveAllAccompagnateursToDB(pendingMergeData.mergedList);
+
+      const now = getNowISO(); // Remplacer getTodayISO() par getNowISO()
+      params.dateExtractionBDD = pendingMergeData.bddDate;
+      params.dateModifAccompagnes = now;
+      params.dateLastModif = now;
+      await saveParamsToDB();
+
+      pendingMergeData = null;
+      document.getElementById("pre-merge-report").classList.add("hidden");
+      document.getElementById("file-csv-acc").value = "";
+      refreshAdminUI();
+      alert("Fusion réussie !");
+    }
+
+    function cancelMerge() {
+      pendingMergeData = null;
+      document.getElementById("pre-merge-report").classList.add("hidden");
+    }
+
+    function prepareImportDisponibilites() {
+      const fileInput = document.getElementById("file-csv-dispos");
+      const suiviDate = document.getElementById("inp-import-suivida-date").value;
+
+      if (!suiviDate) {
+        alert("Veuillez renseigner la date de l'export Suivi DA.");
+        return;
+      }
+      if (!fileInput.files || fileInput.files.length === 0) {
+        alert("Veuillez sélectionner le fichier CSV des Disponibilités.");
+        return;
+      }
+      // ➔ GARDE-FOU : Vérification si la date de disponibilités importée est <= à celle en base
+      if (params.dateExportSuiviDA && suiviDate <= params.dateExportSuiviDA) {
+        const msg = `⚠️ Attention :\n\nLa date de l'export Suivi DA que vous tentez d'importer (${suiviDate}) est antérieure ou égale à la dernière enregistrée (${params.dateExportSuiviDA}).\n\nVoulez-vous vraiment continuer ?`;
+        if (!confirm(msg)) return;
+        if (!confirm("Dernière confirmation : êtes-vous sûr de ne pas réimporter des données obsolètes ?")) return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const rows = parseCSV(e.target.result);
+        if (rows.length === 0) {
+          alert("Le fichier CSV des disponibilités semble vide ou mal formaté.");
+          return;
+        }
+
+        const accMap = new Map(allAccompagnateurs.map(a => [a.indexAccompagnateur, a]));
+        const reportItems = [];
+        const validUpdates = [];
+
+        rows.forEach(row => {
+          const nom = (row["Nom"] || "").trim();
+          const prenom = (row["Prénom"] || "").trim();
+          const indexAcc = (row["Nom et Prénom"] || `${nom} ${prenom}`).trim();
+          if (!indexAcc) return;
+
+          const target = accMap.get(indexAcc);
+          const dateActuelle = normalizeCSVDate(row["Date actuelle"]);
+          const dispoActuelle = row["Disponibilité actuelle"] || "";
+          const dateFuture = normalizeCSVDate(row["Date future"]);
+          const dispoFuture = row["Disponibilité future"] || "";
+          const obsDispos = row["Observations"] || "";
+
+          if (!target) {
+            // ANOMALIE : Accompagnateur inexistant en base -> On rejette cette ligne
+            reportItems.push(`❌ <strong>Anomalie (Ignoré) :</strong> L'accompagnateur <em>"${indexAcc}"</em> est introuvable dans la base actuelle.`);
+          } else {
+            // Ligne valide : Préparation du résumé visuel demandé
+            const summaryStr = `${dispoActuelle || "Non renseigné"} (${formatDateShort(dateActuelle) || "-"}) | ${dispoFuture || "Non renseigné"} (${formatDateShort(dateFuture) || "-"})`;
+            reportItems.push(`✅ <strong>${indexAcc}</strong> : ${summaryStr}`);
+
+            validUpdates.push({
+              indexAccompagnateur: target.indexAccompagnateur,
+              dateActuelle,
+              dispoActuelle,
+              dateFuture,
+              dispoFuture,
+              obsDispos
+            });
+          }
+        });
+
+        pendingDisposMergeData = { suiviDate, validUpdates };
+
+        const reportDiv = document.getElementById("pre-merge-dispos-content");
+        reportDiv.innerHTML = reportItems.length > 0
+          ? `<ul class="space-y-1.5">${reportItems.map(i => `<li>${i}</li>`).join("")}</ul>`
+          : `<p class="text-slate-600 italic">Aucune donnée valide trouvée dans le fichier.</p>`;
+
+        document.getElementById("pre-merge-dispos-report").classList.remove("hidden");
+      };
+      reader.readAsText(fileInput.files[0], "UTF-8");
+    }
+
+    async function confirmMergeDisponibilites() {
+      if (!pendingDisposMergeData) return;
+      const { suiviDate, validUpdates } = pendingDisposMergeData;
+
+      const accMap = new Map(allAccompagnateurs.map(a => [a.indexAccompagnateur, a]));
+      let updatedCount = 0;
+
+      validUpdates.forEach(item => {
+        const target = accMap.get(item.indexAccompagnateur);
+        if (target) {
+          target.dateActuelle = item.dateActuelle;
+          target.dispoActuelle = item.dispoActuelle;
+          target.dateFuture = item.dateFuture;
+          target.dispoFuture = item.dispoFuture;
+          target.obsDispos = item.obsDispos;
+          target.disponibilites = computeDispoSummary(target);
+          updatedCount++;
+        }
+      });
+
+      await saveAllAccompagnateursToDB(Array.from(accMap.values()));
+      const now = getNowISO();
+      params.dateExportSuiviDA = suiviDate;
+      params.dateModifDispos = now;
+      params.dateLastModif = now;
+      await saveParamsToDB();
+
+      pendingDisposMergeData = null;
+      document.getElementById("pre-merge-dispos-report").classList.add("hidden");
+      document.getElementById("file-csv-dispos").value = "";
+      refreshAdminUI();
+      alert(`Import des disponibilités réussi : ${updatedCount} fiche(s) mise(s) à jour.`);
+    }
+
+    function cancelDisposMerge() {
+      pendingDisposMergeData = null;
+      document.getElementById("pre-merge-dispos-report").classList.add("hidden");
+    }
+
+    /*************************************************************************
+     * EXPORTS & SAUVEGARDE JSON (AVEC SUPPORT FILE SYSTEM ACCESS)
+     *************************************************************************/
+    async function exportPointAccompagnesCSV() {
+      const today = getTodayISO();
+      const headers = ["nom", "prénom", "dateDernierPointACC", "nomAccompagné", "prénomAccompagné", "duréeACC", "étatACC"];
+      const lines = [headers.join(";")];
+      allAccompagnateurs.forEach(acc => {
+        (acc.listeAccompagnés || []).forEach(child => {
+          // ➔ Nettoyage des balises HTML éventuelles pour ne garder que le texte brut dans le CSV
+          const cleanPrenom = (child.prénomAccompagné || "").replace(/<[^>]*>/g, '');
+          lines.push([
+            acc.nom,
+            acc.prénom,
+            formatDateFull(acc.dateDernierPointACC),
+            child.nomAccompagné,
+            cleanPrenom, // Utilisation du prénom nettoyé sans HTML
+            child.duréeACC,
+            child.étatACC === 1 ? "En cours" : "Arrêté"
+          ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";"));
+        });
+      });
+      params.dateExportAccompagnés = today;
+      await saveParamsToDB();
+      refreshAdminUI();
+      await sauvegarderOuTelechargerFichier(lines.join("\n"), `Export Point Accompagnés ${formatDateFilename(today)}.csv`, "text/csv;charset=utf-8;", "export");
+    }
+
+    async function exportDisponibilitesCSV() {
+      const today = getTodayISO();
+      const headers = ["nom", "prénom", "province", "secteur", "dateActuelle", "dispoActuelle", "dateFuture", "dispoFuture", "obsDispos"];
+      const lines = [headers.join(";")];
+      allAccompagnateurs.forEach(acc => {
+        if (acc.dateActuelle || acc.dispoActuelle || acc.dateFuture || acc.dispoFuture || acc.obsDispos) {
+          lines.push([acc.nom, acc.prénom, acc.province, acc.secteur, formatDateFull(acc.dateActuelle), acc.dispoActuelle, formatDateFull(acc.dateFuture), acc.dispoFuture, acc.obsDispos].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";"));
+        }
+      });
+      params.dateExportDispos = today;
+      await saveParamsToDB();
+      refreshAdminUI();
+      await sauvegarderOuTelechargerFichier(lines.join("\n"), `Export Disponibilités ${formatDateFilename(today)}.csv`, "text/csv;charset=utf-8;", "export");
+    }
+
+    async function exportBackupJSON() {
+      const nowISO = getNowISO();
+      params.dateSauvegarde = nowISO; // Enregistre la date et l'heure exactes dans les paramètres
+      await saveParamsToDB();
+      refreshAdminUI();
+
+        const { dossierSauvegarde, dossierExport, ...cleanParams } = params;
+        const payload = {
+        app: "Suivi respACC",
+        version: APP_VERSION,
+        versionDate: APP_VERSION_DATE,
+        exportedAt: nowISO,
+        Paramétrages: cleanParams,
+        Accompagnateur: allAccompagnateurs
+      };
+
+      // Utilisation de formatTimestampFilename() pour inclure l'heure dans le nom du fichier
+        await sauvegarderOuTelechargerFichier(
+          JSON.stringify(payload, null, 2), 
+          `Sauvegarde_respACC_${formatTimestampFilename()}.json`, 
+          "application/json;charset=utf-8;", 
+          "sauvegarde"
+        );
+      }
+
+   function restoreBackupJSON() {
+      const fileInput = document.getElementById("file-json-restore");
+      if (!fileInput.files || fileInput.files.length === 0) { alert("Sélectionnez un fichier JSON."); return; }
+      if (!confirm("Remplacer les données actuelles ?")) return;
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.version && data.version !== APP_VERSION) {
+            console.info(`Restauration d'une sauvegarde issue de la version ${data.version} (version courante : ${APP_VERSION}).`);
+          }
+          const keepSauv = params.dossierSauvegarde;
+          const keepExp = params.dossierExport;
+
+          await saveAllAccompagnateursToDB(data.Accompagnateur);
+          params = { ...params, ...data.Paramétrages, dossierSauvegarde: keepSauv, dossierExport: keepExp };
+          
+          // ➔ CORRECTION : Si le fichier JSON contient une date de sauvegarde, on la restaure. 
+          // Sinon, on met l'heure actuelle.
+          if (data.Paramétrages && data.Paramétrages.dateSauvegarde) {
+            params.dateSauvegarde = data.Paramétrages.dateSauvegarde;
+          } else {
+            params.dateSauvegarde = getNowISO();
+          }
+          
+          await saveParamsToDB();
+          initFilterDropdowns();
+          refreshMainUI();
+          refreshAdminUI();
+          alert("Restauration réussie !");
+        } catch (err) { alert("Erreur : " + err.message); }
+      };
+      reader.readAsText(fileInput.files[0], "UTF-8");
+    }
+
+    async function reinitialiserRespACC() {
+          const message = "⚠️ ATTENTION :\n\nCette action va effacer définitivement toutes vos données locales, vos accompagnateurs et vos paramètres (retour à l'état initial JSON0).\n\nÊtes-vous absolument sûr de vouloir réinitialiser respACC ?";
+          if (!confirm(message)) return;
+          
+          // Double confirmation pour éviter toute fausse manœuvre
+          if (!confirm("Dernière confirmation : tout va être effacé. Continuer ?")) return;
+
+          try {
+            // 1. Suppression de la base IndexedDB
+            await new Promise((resolve, reject) => {
+              const req = indexedDB.deleteDatabase(DB_NAME);
+              req.onsuccess = () => resolve();
+              req.onerror = (e) => reject(e);
+              req.onblocked = () => resolve(); // Si la base est verrouillée, on force quand même la suite
+            });
+
+            // 2. Nettoyage du stockage local / session
+            localStorage.clear();
+            sessionStorage.clear();
+
+            // 3. Désenregistrement des Service Workers et nettoyage des caches PWA (optionnel mais propre)
+            if ('serviceWorker' in navigator) {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              for (const reg of regs) { await reg.unregister(); }
+            }
+            if ('caches' in window) {
+              const keys = await caches.keys();
+              for (const key of keys) { await caches.delete(key); }
+            }
+
+            alert("Réinitialisation réussie. L'application va se recharger.");
+            location.reload(true);
+          } catch (err) {
+            alert("Erreur lors de la réinitialisation : " + err.message);
+            location.reload(true);
+          }
+        }
+        
+    /*************************************************************************
+     * 6. ÉCRAN PRINCIPAL : FILTRES & RENDU DE LA LISTE
+     *************************************************************************/
+    function initFilterDropdowns() {
+      const populate = (id, items, def) => {
+        const sel = document.getElementById(id);
+        if (sel) sel.innerHTML = `<option value="">${def}</option>` + items.map(v => `<option value="${v}">${v}</option>`).join("");
+      };
+      populate("filter-secteur", params.listeSecteurs, "-- Tous les secteurs --");
+      populate("filter-typeACC", params.listeTypeACC, "-- Tous --");
+      populate("filter-sexe", params.listeSexe, "-- Tous --");
+      populate("filter-situation", params.listeSituationFamille, "-- Toutes --");
+      populate("param-secteurRespACC", params.listeSecteurs, "-- Sélectionner un secteur --");
+
+      // Restaure le dernier filtre secteur mémorisé
+      if (params.lastFilterSecteur) document.getElementById("filter-secteur").value = params.lastFilterSecteur;
+      setSectorMode(params.lastFilterSecteurMode || "IN", false);
+      document.getElementById("school-year-label").textContent = getCurrentSchoolYearBounds().label;
+    }
+
+    function setSectorMode(mode, trigger = true) {
+      params.lastFilterSecteurMode = mode;
+      const bIn = document.getElementById("btn-mode-in"), bOut = document.getElementById("btn-mode-out");
+      if (mode === "IN") {
+        bIn.className = "px-2.5 py-1 text-xs font-medium rounded-l-md border border-indigo-600 bg-indigo-600 text-white";
+        bOut.className = "px-2.5 py-1 text-xs font-medium rounded-r-md border border-slate-300 bg-white text-slate-700";
+      } else {
+        bOut.className = "px-2.5 py-1 text-xs font-medium rounded-r-md border border-indigo-600 bg-indigo-600 text-white";
+        bIn.className = "px-2.5 py-1 text-xs font-medium rounded-l-md border border-slate-300 bg-white text-slate-700";
+      }
+      if (trigger) onFilterChange();
+    }
+
+    function onFilterChange() {
+      params.lastFilterSecteur = document.getElementById("filter-secteur").value;
+      saveParamsToDB();
+      applyFilters();
+    }
+
+    function resetFilters() {
+      document.getElementById("search-input").value = "";
+      document.getElementById("filter-secteur").value = "";
+      document.getElementById("filter-typeACC").value = "";
+      document.getElementById("filter-sexe").value = "";
+      document.getElementById("filter-situation").value = "";
+      document.getElementById("filter-fraternite").value = "";
+      document.getElementById("filter-point-afaire").checked = false;
+      setSectorMode("IN", false);
+      onFilterChange();
+    }
+
+    function toggleFilterPanel() { document.getElementById("filter-panel").classList.toggle("hidden"); }
+
+    function applyFilters() {
+      const search = document.getElementById("search-input").value.toLowerCase().trim();
+      const fSecteur = document.getElementById("filter-secteur").value;
+      const fSecteurMode = params.lastFilterSecteurMode || "IN";
+      const fTypeACC = document.getElementById("filter-typeACC").value.toLowerCase();
+      const fSexe = document.getElementById("filter-sexe").value;
+      const fSituation = document.getElementById("filter-situation").value;
+      const fFraternite = document.getElementById("filter-fraternite").value;
+      const fPointAFaire = document.getElementById("filter-point-afaire").checked;
+      const showInactive = document.getElementById("filter-show-inactive").checked;
+
+      // Compteur de filtres actifs
+      let activeCount = 0;
+      if (fSecteur) activeCount++; if (fTypeACC) activeCount++; if (fSexe) activeCount++;
+      if (fSituation) activeCount++; if (fFraternite) activeCount++; if (fPointAFaire) activeCount++;
+      const badge = document.getElementById("active-filters-count");
+      if (activeCount > 0) { badge.textContent = activeCount; badge.classList.remove("hidden"); } else badge.classList.add("hidden");
+
+      const schoolBounds = getCurrentSchoolYearBounds();
+      const filtered = allAccompagnateurs.filter(acc => {
+        // Statut actif/inactif
+        if (!showInactive && acc.étatAccompagnateur === 0) return false;
+
+          // Recherche texte
+        if (search && !acc.indexAccompagnateur.toLowerCase().includes(search)) return false;
+
+          // 1. Secteur
+        if (fSecteur) {
+          if (fSecteurMode === "IN" && acc.secteur !== fSecteur) return false;
+          if (fSecteurMode === "OUT" && acc.secteur === fSecteur) return false;
+        }
+
+          // 2. Type ACC (contient)
+        if (fTypeACC && !(acc.typeACC || "").toLowerCase().includes(fTypeACC)) return false;
+
+          // 3. H/F
+        if (fSexe && acc.sexe !== fSexe) return false;
+
+          // 4. Situation de famille
+        if (fSituation && acc.situationFamille !== fSituation) return false;
+        // 5. Fraternité ("Probation" ou "Consécration")
+        if (fFraternite === "Oui" && acc.fraternite !== "Probation" && acc.fraternite !== "Consécration") return false;
+        // 6. Point annuel à faire (non fait sur l'année scolaire en cours)
+        if (fPointAFaire && acc.dateDernierPointACC && acc.dateDernierPointACC >= schoolBounds.start && acc.dateDernierPointACC <= schoolBounds.end) return false;
+        return true;
+        })
+        // Tri croissant selon indexAccompagnateur
+        .sort((a, b) => a.indexAccompagnateur.localeCompare(b.indexAccompagnateur, "fr"));
+
+      renderAccompagnateursList(filtered);
+    }
+
+  function renderAccompagnateursList(list) {
+      const container = document.getElementById("accompagnateurs-list");
+      document.getElementById("list-counter").textContent = `${list.length} accompagnateur${list.length > 1 ? "s" : ""} affiché${list.length > 1 ? "s" : ""}`;
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-xl p-8 text-center border text-slate-500 text-sm">Aucun accompagnateur trouvé.</div>`;
+        return;
+      }
+      container.innerHTML = list.map(acc => {
+        const hasDureeAlert = (acc.listeAccompagnés || []).some(c => c.étatACC === 1 && c.duréeACC > params.dureeMaxACC);
+        const isInactive = acc.étatAccompagnateur === 0;
+        const isRetrait = acc.cheminementCO === "Retrait provisoire";
+        const inactiveBadge = isInactive ? `<span class="ml-2 px-2 py-0.5 text-xs rounded-full bg-red-100 text-red-800 font-semibold">${isRetrait ? "inactif (Retrait provisoire)" : "inactif"}</span>` : "";
+
+        // Calcul du nombre total d'accompagnés vs nombre actif
+        const listeEnfants = acc.listeAccompagnés || [];
+        const totalAcc = listeEnfants.length;
+        const actifsAcc = listeEnfants.filter(c => c.étatACC === 1).length;
+        
+        let badgeContent = `👥 ${totalAcc}`;
+        if (actifsAcc < totalAcc) {
+          badgeContent = `👥 (${totalAcc})<span class="text-red-600 font-bold"> ${actifsAcc}</span>`;
+        }
+
+        return `
+          <div onclick="openAccompagnateur('${acc.indexAccompagnateur.replace(/'/g, "\\'")}')" class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 hover:border-indigo-400 cursor-pointer">
+            <div class="flex items-center justify-between">
+              <!-- Ligne 1 : Index, (inactif/retrait provisoire), Nb accompagnés -->
+              <div class="font-bold text-slate-900 flex items-center flex-wrap">
+                <span>${acc.indexAccompagnateur}</span>
+                ${inactiveBadge}
+              </div>
+              <div class="flex items-center space-x-1.5">
+                ${hasDureeAlert ? `<span class="px-1.5 py-0.5 text-xs font-bold bg-red-100 text-red-700 rounded">⚠️ Durée</span>` : ""}
+                <span class="px-2 py-0.5 text-xs font-semibold bg-indigo-50 text-indigo-800 rounded-full">${badgeContent}</span>
+              </div>
+            </div>
+            <!-- Ligne 2 : Situation famille, Type ACC, secteur, Date dernier point -->
+            <div class="mt-1.5 flex justify-between text-xs text-slate-500">
+              <div>${acc.situationFamille || "-"} • ${acc.typeACC || ""} • ${acc.secteur || "-"}</div>
+              <div>✍️ Point : ${acc.dateDernierPointACC ? formatDateShort(acc.dateDernierPointACC) : "Jamais"}</div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function refreshMainUI() {
+      document.getElementById("display-resp-info").textContent = (params.nomRespACC || params.prenomRespACC) ? `${params.prenomRespACC} ${params.nomRespACC} (${params.secteurRespACC || "-"})` : "Non paramétré";
+      document.getElementById("display-bdd-date").textContent = formatDateFull(params.dateExtractionBDD);
+      applyFilters();
+    }
+
+    /*************************************************************************
+     * 7. ÉCRAN 2 : POINT ACCOMPAGNATEUR (DÉTAIL & INLINE EDIT)
+     *************************************************************************/
+    function openAccompagnateur(indexAcc) {
+      const acc = allAccompagnateurs.find(a => a.indexAccompagnateur === indexAcc);
+      if (!acc) return;
+      currentAccompagnateurIndex = indexAcc;
+      ficheDetailModifiee = false;
+
+      // ➔ Crée une copie indépendante des accompagnés pour la session d'édition
+      currentAccompagnésTemp = JSON.parse(JSON.stringify(acc.listeAccompagnés || []));
+
+      // Zone Identité
+      document.getElementById("det-nom").textContent = acc.nom;
+      document.getElementById("det-prenom").textContent = acc.prénom;
+      document.getElementById("det-sexe-badge").textContent = acc.sexe || "?";
+
+      // Gestion du badge inactif / retrait provisoire dans le détail
+      const badgeInactif = document.getElementById("det-inactif-badge");
+      if (acc.étatAccompagnateur === 0) {
+        const isRetrait = acc.cheminementCO === "Retrait provisoire";
+        badgeInactif.textContent = isRetrait ? "inactif (Retrait provisoire)" : "inactif";
+        badgeInactif.classList.remove("hidden");
+      } else {
+        badgeInactif.classList.add("hidden");
+      }
+      
+      document.getElementById("det-secteur").textContent = acc.secteur || "-";
+      document.getElementById("det-situation").textContent = acc.situationFamille || "-";
+      const mobEl = document.getElementById("det-mobile");
+      mobEl.textContent = acc.mobile || "-"; mobEl.href = acc.mobile ? `tel:${acc.mobile}` : "#";
+      document.getElementById("det-telephone").textContent = acc.telephone || "-";
+      // FUTUR CHAMP EMAIL :
+      // const mailEl = document.getElementById("det-email");
+      // mailEl.textContent = acc.email || "-";
+      // mailEl.href = acc.email ? `mailto:${acc.email}` : "#";
+      document.getElementById("det-cp-ville").textContent = `${acc.cp || ""} ${acc.ville || ""}`.trim() || "-";
+      document.getElementById("det-age").textContent = acc.age || "-";
+      document.getElementById("det-cheminement").textContent = acc.cheminementCO || "-";
+      document.getElementById("det-fraternite").textContent = acc.fraternite || "-";
+      document.getElementById("det-langues").textContent = acc.langues || "-";
+
+      // Zone Point
+      document.getElementById("det-typeACC").textContent = acc.typeACC || "-";
+      document.getElementById("inp-dateDernierPointACC").value = acc.dateDernierPointACC || "";
+      document.getElementById("inp-difficultesACC").value = acc.difficultesACC || "";
+      document.getElementById("inp-charismesACC").value = acc.charismesACC || "";
+      // ➔ Mise à jour dynamique du libellé et de la pastille d'alerte rouge
+      updatePointZoneHeader(acc);
+
+      // Zone Disponibilités
+      document.getElementById("inp-dateActuelle").value = acc.dateActuelle || "";
+      document.getElementById("inp-dispoActuelle").value = acc.dispoActuelle || "";
+      document.getElementById("inp-dateFuture").value = acc.dateFuture || "";
+      document.getElementById("inp-dispoFuture").value = acc.dispoFuture || "";
+      document.getElementById("inp-obsDispos").value = acc.obsDispos || "";
+      document.getElementById("title-zone-dispos").textContent = `Disponibilités : ${acc.disponibilites || "Non renseignée"}`;
+
+      // Zone Accompagnés
+      renderDetailAccompagnes(acc);
+      navigateTo("detail", acc.indexAccompagnateur);
+    }
+
+   function renderDetailAccompagnes() {
+      const list = currentAccompagnésTemp;
+      const totalAcc = list.length;
+      const actifsAcc = list.filter(c => c.étatACC === 1).length;
+
+      // Mise à jour dynamique du titre de la zone Accompagnés
+      const titleEl = document.getElementById("title-zone-accompagnes");
+      if (actifsAcc < totalAcc) {
+        titleEl.innerHTML = `Accompagnés : (${totalAcc}) <span class="text-red-600 font-bold">${actifsAcc}</span>`;
+      } else {
+        titleEl.textContent = `Accompagnés : ${totalAcc}`;
+      }
+
+      document.getElementById("acc-accompagnes").innerHTML = totalAcc === 0 ? `<div class="p-4 text-sm text-slate-500">Aucun accompagné.</div>` : list.map((child, idx) => {
+        const isOverMax = child.duréeACC > params.dureeMaxACC;
+        
+        // Couleur du select selon l'état (1: Vert, 2: Orange/Ambre, 0: Arrêté)
+        let selectClass = "bg-emerald-50 text-emerald-800 border-emerald-300";
+        if (child.étatACC === 2) selectClass = "bg-amber-50 text-amber-800 border-amber-300";
+        else if (child.étatACC === 0) selectClass = "bg-slate-200 text-slate-700";
+
+        return `
+          <div class="p-3.5 flex items-center justify-between gap-3 text-sm ${isOverMax ? "bg-red-50 text-red-900" : "bg-white"}">
+            <div>
+              <!-- Utilisation de innerHTML implicite via les templates pour interpréter le <span> rouge -->
+              <div class="font-bold">${child.nomAccompagné} ${child.prénomAccompagné}</div>
+              <div class="text-xs ${isOverMax ? "text-red-700 font-semibold" : "text-slate-500"}">Durée : ${child.duréeACC} an(s)</div>
+            </div>
+            <select onchange="onInlineEtatChange(${idx}, this.value)" class="p-1.5 rounded-lg text-xs font-bold border ${selectClass}">
+              <option value="1" ${child.étatACC === 1 ? "selected" : ""}>🟢 En cours</option>
+              <option value="2" ${child.étatACC === 2 ? "selected" : ""}>🟠 Retrait provisoire</option>
+              <option value="0" ${child.étatACC === 0 ? "selected" : ""}>🔴 Arrêté</option>
+            </select>
+          </div>`;
+      }).join("");
+    }
+
+        // Modification inline de l'état d'un accompagné (sauvegarde immédiate + marqueur)
+    function onInlineEtatChange(childIdx, newVal) {
+      if (!currentAccompagnésTemp[childIdx]) return;
+      currentAccompagnésTemp[childIdx].étatACC = parseInt(newVal, 10);
+      marquerFicheModifiee();
+      renderDetailAccompagnes();
+    }
+
+    function marquerFicheModifiee() { ficheDetailModifiee = true; }
+
+   async function saveCurrentAccompagnateur() {
+      const acc = allAccompagnateurs.find(a => a.indexAccompagnateur === currentAccompagnateurIndex);
+      if (!acc) return;
+
+      // 1. Validation obligatoire de la date de point annuel
+      const datePointVal = document.getElementById("inp-dateDernierPointACC").value;
+      const difficultesVal = document.getElementById("inp-difficultesACC").value.trim();
+      const charismesVal = document.getElementById("inp-charismesACC").value.trim();
+
+      // 2. Validation conditionnelle : obligatoire SEULEMENT si un champ texte est non vide
+      if ((difficultesVal !== "" || charismesVal !== "") && !datePointVal) {
+        alert("La date de point annuel est obligatoire dès lors que vous renseignez des informations.");
+        return; // Bloque l'enregistrement
+      }
+
+      // 2. Affectation des champs Point et Dispos
+      acc.dateDernierPointACC = datePointVal;
+      acc.difficultesACC = document.getElementById("inp-difficultesACC").value.trim();
+      acc.charismesACC = document.getElementById("inp-charismesACC").value.trim();
+      acc.dateActuelle = document.getElementById("inp-dateActuelle").value;
+      acc.dispoActuelle = document.getElementById("inp-dispoActuelle").value.trim();
+      acc.dateFuture = document.getElementById("inp-dateFuture").value;
+      acc.dispoFuture = document.getElementById("inp-dispoFuture").value.trim();
+      acc.obsDispos = document.getElementById("inp-obsDispos").value.trim();
+      acc.disponibilites = computeDispoSummary(acc);
+      
+      // 3. Validation des modifications in-line des accompagnés
+      acc.listeAccompagnés = JSON.parse(JSON.stringify(currentAccompagnésTemp));
+
+      // 4. Enregistrement en base (IndexedDB)
+      await putSingleAccompagnateurToDB(acc);
+      
+      // 5. Mise à jour de la date de dernière modification globale
+      params.dateLastModif = getNowISO();
+      await saveParamsToDB();
+      
+      // 6. Réinitialisation du drapeau et message de succès
+      ficheDetailModifiee = false;
+      alert("Fiche enregistrée !");
+
+      // 7. Mise à jour immédiate des libellés dans l'interface (en-têtes)
+      updatePointZoneHeader(acc);
+      const dispoHeader = document.getElementById("title-zone-dispos");
+      if (dispoHeader) {
+        dispoHeader.textContent = `Disponibilités : ${acc.disponibilites}`;
+      }
+    }
+
+    /*************************************************************************
+     * 8. ÉCRAN 3 : ADMINISTRATION & PARAMÈTRES
+     *************************************************************************/
+    function refreshAdminUI() {
+      document.getElementById("adm-appVersion").textContent = APP_VERSION;
+      document.getElementById("adm-appVersionDate").textContent = formatDateFull(APP_VERSION_DATE);
+      document.getElementById("adm-dateExtractionBDD").textContent = formatDateFull(params.dateExtractionBDD);
+      document.getElementById("adm-dateExportSuiviDA").textContent = formatDateFull(params.dateExportSuiviDA);
+      document.getElementById("adm-dateExportAccompagnes").textContent = formatDateFull(params.dateExportAccompagnés);
+      document.getElementById("adm-dateExportDispos").textContent = formatDateFull(params.dateExportDispos);
+      
+      document.getElementById("adm-dateSauvegarde").textContent = formatDateTimeFull(params.dateSauvegarde);
+      document.getElementById("adm-dateLastModif").textContent = formatDateTimeFull(params.dateLastModif);
+      document.getElementById("param-nomRespACC").value = params.nomRespACC || "";
+      document.getElementById("param-prenomRespACC").value = params.prenomRespACC || "";
+      document.getElementById("param-secteurRespACC").value = params.secteurRespACC || "";
+      document.getElementById("param-dureeMaxACC").value = params.dureeMaxACC || 6;
+
+      document.getElementById("param-dossierSauvegarde-label").textContent = params.dossierSauvegarde ? `📁 ${params.dossierSauvegarde.name}` : "Non défini";
+      document.getElementById("param-dossierExport-label").textContent = params.dossierExport ? `📁 ${params.dossierExport.name}` : "Non défini";
+    }
+
+    function marquerParametresModifies() { parametresModifies = true; }
+
+    async function saveAdminParams() {
+      params.nomRespACC = document.getElementById("param-nomRespACC").value.toUpperCase().trim();
+      params.prenomRespACC = document.getElementById("param-prenomRespACC").value.trim();
+      params.secteurRespACC = document.getElementById("param-secteurRespACC").value;
+      params.dureeMaxACC = parseInt(document.getElementById("param-dureeMaxACC").value, 10) || 6;
+      // AVANT : params.dateLastModif = getTodayISO();
+      params.dateLastModif = getNowISO();
+      // Recalcule duréeMax pour tous les accompagnés si le seuil a changé
+      allAccompagnateurs.forEach(acc => {
+        (acc.listeAccompagnés || []).forEach(c => {
+          c.duréeMax = c.duréeACC > params.dureeMaxACC ? 1 : 0;
+        });
+      });
+      await saveAllAccompagnateursToDB(allAccompagnateurs);
+      await saveParamsToDB();
+
+      parametresModifies = false;
+      refreshAdminUI();
+      alert("Paramètres enregistrés !");
+    }
+
+    /*************************************************************************
+     * 9. NAVIGATION, ACCORDÉONS & GARDE-FOUS DE SAUVEGARDE
+     *************************************************************************/
+    function toggleAccordion(id) {
+      const content = document.getElementById(id), icon = document.getElementById("icon-" + id);
+      content.classList.toggle("hidden");
+      if (icon) icon.style.transform = content.classList.contains("hidden") ? "rotate(0deg)" : "rotate(180deg)";
+    }
+
+    function navigateTo(screen, customTitle = null) {
+    // 1. Si on quitte l'écran principal, on mémorise la position du scroll
+      if (currentScreen === "main") {
+        mainScrollPosition = window.scrollY;
+      }
+      document.getElementById("screen-main").classList.add("hidden");
+      document.getElementById("screen-detail").classList.add("hidden");
+      document.getElementById("screen-admin").classList.add("hidden");
+      currentScreen = screen;
+     // 2. Si on revient sur l'écran principal, on restaure la position
+      if (screen === "main") {
+        window.setTimeout(() => {
+            window.scrollTo(0, mainScrollPosition);
+          }, 10); // Petit délai pour laisser le DOM se réafficher
+        document.getElementById("screen-main").classList.remove("hidden");
+        document.getElementById("btn-back").classList.add("hidden");
+        document.getElementById("btn-admin").classList.remove("hidden");
+        document.getElementById("header-title").textContent = "Suivi respACC";
+        refreshMainUI();
+      } else if (screen === "detail") {
+        document.getElementById("screen-detail").classList.remove("hidden");
+        document.getElementById("btn-back").classList.remove("hidden");
+        document.getElementById("btn-admin").classList.add("hidden");
+        document.getElementById("header-title").textContent = customTitle || "Point";
+      } else if (screen === "admin") {
+        refreshAdminUI();
+        document.getElementById("screen-admin").classList.remove("hidden");
+        document.getElementById("btn-back").classList.remove("hidden");
+        document.getElementById("btn-admin").classList.add("hidden");
+        document.getElementById("header-title").textContent = "Administration";
+      }
+      window.scrollTo(0, 0);
+    }
+
+ 
+ function updatePointZoneHeader(acc) {
+      const headerTitle = document.getElementById("title-zone-point");
+      if (!headerTitle) return;
+      
+      const currentYear = new Date().getFullYear();
+      let dateText = "jamais";
+      let needsAlert = true;
+
+      if (acc.dateDernierPointACC) {
+        const [yyyy, mm, dd] = acc.dateDernierPointACC.split("-");
+        dateText = `le ${dd}/${mm}/${yyyy}`;
+        if (parseInt(yyyy, 10) === currentYear) {
+          needsAlert = false;
+        }
+      }
+
+      let html = `Point : ${dateText}`;
+      if (needsAlert) {
+        html += ` <span class="ml-2 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-bold rounded-full inline-flex items-center">⚠️ Point annuel à faire</span>`;
+      }
+      
+      headerTitle.innerHTML = html;
+    }
+
+    function navigateBack() {
+      if (currentScreen === "detail" && ficheDetailModifiee) {
+        if (!confirm("Des modifications sur cette fiche n'ont pas été enregistrées. Voulez-vous vraiment quitter sans enregistrer ?")) {
+          return;
+        }
+        ficheDetailModifiee = false;
+      }
+      if (currentScreen === "admin" && parametresModifies) {
+        if (!confirm("Des modifications dans les paramètres n'ont pas été enregistrées. Voulez-vous vraiment quitter sans enregistrer ?")) {
+          return;
+        }
+        parametresModifies = false;
+      }
+      navigateTo("main");
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      await initDB();
+      await loadAllFromDB();
+      initFilterDropdowns();
+      refreshMainUI();
+    });
+  </script>
+</body>
+</html>
