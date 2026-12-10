@@ -1,11 +1,13 @@
 <!-- =====================================================================
   APPLICATION : Suivi respACC
-  VERSION     : 2
-  DATE        : 08-12-2026
+  VERSION     : 2.1
+  DATE        : 10-12-2026
   (⚠️ Mettre à jour les constantes APP_VERSION et APP_VERSION_DATE !)
   DESCRIPTION : Gestion des accompagnateurs, points annuels, disponibilités et accompagnés.
                 Gestion du statut "Retrait provisoire" (pour les accompagnés)
                 Garde-fous d'import
+                Correctifs :
+                - suppression du champ "disponibilites" du JSON (donnée dérivée) et du titre de la zone "Disponibilités"
 ====================================================================== -->
 <!DOCTYPE html>
 <html lang="fr">
@@ -266,7 +268,7 @@
         <div onclick="toggleAccordion('acc-dispos')" class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none">
           <div class="flex items-center space-x-2 pr-2">
             <span class="text-lg">📆</span>
-            <h2 id="title-zone-dispos" class="font-bold text-slate-900 text-sm sm:text-base">Disponibilités : Non renseignée</h2>
+            <h2 id="title-zone-dispos" class="font-bold text-slate-900 text-sm sm:text-base">Disponibilités : Non renseigné</h2>
           </div>
           <span id="icon-acc-dispos" class="text-slate-400 transform transition-transform">▼</span>
         </div>
@@ -330,7 +332,7 @@
      <!-- Bandeau d'état fixe : Version & Horodatages clés -->
       <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 text-xs text-slate-600 space-y-1">
         <p class="italic">
-          Version <span id="adm-appVersion">-</span> mise à jour le <span id="adm-appVersionDate">-</span>
+          Version <span id="adm-appVersion">-</span>, mise à jour le <span id="adm-appVersionDate">-</span>
         </p>
         <p><strong>Dernière sauvegarde complète :</strong> <span id="adm-dateSauvegarde">-</span></p>
         <p><strong>Dernière modification des données :</strong> <span id="adm-dateLastModif">-</span></p>
@@ -535,8 +537,8 @@
     /*************************************************************************
      * 1. CONFIGURATION & ÉTAT GLOBAL EN MÉMOIRE
      *************************************************************************/
-    const APP_VERSION = "2";
-    const APP_VERSION_DATE = "08-12-2026";
+    const APP_VERSION = "2;1";
+    const APP_VERSION_DATE = "10-12-2026";
     const DB_NAME = "RespACC_DB";
     const DB_VERSION = 1;
     let db = null;
@@ -957,7 +959,7 @@
       const parts = [];
       if (acc.dispoActuelle) parts.push(`${acc.dispoActuelle}${acc.dateActuelle ? " (" + formatDateShort(acc.dateActuelle) + ")" : ""}`);
       if (acc.dispoFuture) parts.push(`${acc.dispoFuture}${acc.dateFuture ? " (" + formatDateShort(acc.dateFuture) + ")" : ""}`);
-      return parts.length > 0 ? parts.join(" | ") : "Non renseignée";
+      return parts.length > 0 ? parts.join(" | ") : "Non renseigné";
     }
 
     /*************************************************************************
@@ -1114,7 +1116,6 @@
                 dateFuture: "",
                 dispoFuture: "",
                 obsDispos: "",
-                disponibilites: "Non renseignée",
                 // Champs propres Web-App
                 dateDernierPointACC: "",
                 difficultesACC: "",
@@ -1377,7 +1378,6 @@
           target.dateFuture = item.dateFuture;
           target.dispoFuture = item.dispoFuture;
           target.obsDispos = item.obsDispos;
-          target.disponibilites = computeDispoSummary(target);
           updatedCount++;
         }
       });
@@ -1510,9 +1510,10 @@
           const keepSauv = params.dossierSauvegarde;
           const keepExp = params.dossierExport;
 
-          await saveAllAccompagnateursToDB(data.Accompagnateur);
+          const cleanedAccompagnateurs = (data.Accompagnateur || []).map(({ disponibilites, ...rest }) => rest);
+          await saveAllAccompagnateursToDB(cleanedAccompagnateurs);
           params = { ...params, ...data.Paramétrages, dossierSauvegarde: keepSauv, dossierExport: keepExp };
-          
+
           // ➔ CORRECTION : Si le fichier JSON contient une date de sauvegarde, on la restaure. 
           // Sinon, on met l'heure actuelle.
           if (data.Paramétrages && data.Paramétrages.dateSauvegarde) {
@@ -1701,7 +1702,7 @@
       renderAccompagnateursList(filtered);
     }
 
-  function renderAccompagnateursList(list) {
+    function renderAccompagnateursList(list) {
       const container = document.getElementById("accompagnateurs-list");
       document.getElementById("list-counter").textContent = `${list.length} accompagnateur${list.length > 1 ? "s" : ""} affiché${list.length > 1 ? "s" : ""}`;
 
@@ -1809,63 +1810,62 @@
       document.getElementById("inp-dateFuture").value = acc.dateFuture || "";
       document.getElementById("inp-dispoFuture").value = acc.dispoFuture || "";
       document.getElementById("inp-obsDispos").value = acc.obsDispos || "";
-      document.getElementById("title-zone-dispos").textContent = `Disponibilités : ${acc.disponibilites || "Non renseignée"}`;
+      document.getElementById("title-zone-dispos").textContent = `Disponibilités : ${computeDispoSummary(acc)}`;
 
       // Zone Accompagnés
       renderDetailAccompagnes(acc);
       navigateTo("detail", acc.indexAccompagnateur);
     }
 
-        function renderDetailAccompagnes() {
-          const list = currentAccompagnésTemp;
-          const totalAcc = list.length;
-          const actifsAcc = list.filter(c => c.étatACC === 1).length;
+    function renderDetailAccompagnes() {
+      const list = currentAccompagnésTemp;
+      const totalAcc = list.length;
+      const actifsAcc = list.filter(c => c.étatACC === 1).length;
 
-          const titleEl = document.getElementById("title-zone-accompagnes");
-          if (actifsAcc < totalAcc) {
-            titleEl.innerHTML = `Accompagnés : (${totalAcc}) <span class="text-red-600 font-bold">${actifsAcc}</span>`;
-          } else {
-            titleEl.textContent = `Accompagnés : ${totalAcc}`;
-          }
+      const titleEl = document.getElementById("title-zone-accompagnes");
+      if (actifsAcc < totalAcc) {
+        titleEl.innerHTML = `Accompagnés : (${totalAcc}) <span class="text-red-600 font-bold">${actifsAcc}</span>`;
+      } else {
+        titleEl.textContent = `Accompagnés : ${totalAcc}`;
+      }
 
-          document.getElementById("acc-accompagnes").innerHTML = totalAcc === 0
-            ? `<div class="p-4 text-sm text-slate-500">Aucun accompagné.</div>`
-            : list.map((child, idx) => {
-                const isOverMax = child.duréeACC > params.dureeMaxACC;
-                const isErr = Boolean(child.erreurFormat) || String(child.prénomAccompagné || "").includes("erreur format");
-                const cleanPrenom = String(child.prénomAccompagné || "").replace(/<[^>]*>/g, "");
-                const labelAccompagne = isErr
-                  ? `${child.nomAccompagné}${cleanPrenom ? " " + cleanPrenom : ""} <span class="text-red-600 font-semibold">(erreur format)</span>`
-                  : `${child.nomAccompagné} ${cleanPrenom}`.trim();
+      document.getElementById("acc-accompagnes").innerHTML = totalAcc === 0
+        ? `<div class="p-4 text-sm text-slate-500">Aucun accompagné.</div>`
+        : list.map((child, idx) => {
+            const isOverMax = child.duréeACC > params.dureeMaxACC;
+            const isErr = Boolean(child.erreurFormat) || String(child.prénomAccompagné || "").includes("erreur format");
+            const cleanPrenom = String(child.prénomAccompagné || "").replace(/<[^>]*>/g, "");
+            const labelAccompagne = isErr
+              ? `${child.nomAccompagné}${cleanPrenom ? " " + cleanPrenom : ""} <span class="text-red-600 font-semibold">(erreur format)</span>`
+              : `${child.nomAccompagné} ${cleanPrenom}`.trim();
+             // L'état 0 n'est jamais confirmé ; pour les autres états, on se fie à child.etatConfirme
+            const isConfirmed = child.étatACC !== 0 && child.etatConfirme !== false;
 
-                // L'état 0 n'est jamais confirmé ; pour les autres états, on se fie à child.etatConfirme
-                const isConfirmed = child.étatACC !== 0 && child.etatConfirme !== false;
+            let selectClass = "bg-emerald-50 text-emerald-800 border-emerald-300";
+           if (child.étatACC === 2) selectClass = "bg-amber-50 text-amber-800 border-amber-300";
+           else if (child.étatACC === 3) selectClass = "bg-slate-300 text-slate-900 border-slate-400";
+           else if (child.étatACC === 0) selectClass = "bg-slate-200 text-slate-700 border-slate-300";
 
-                let selectClass = "bg-emerald-50 text-emerald-800 border-emerald-300";
-                if (child.étatACC === 2) selectClass = "bg-amber-50 text-amber-800 border-amber-300";
-                else if (child.étatACC === 3) selectClass = "bg-slate-300 text-slate-900 border-slate-400";
-                else if (child.étatACC === 0) selectClass = "bg-slate-200 text-slate-700 border-slate-300";
+           const label1 = formatOptionLabel("En cours", child.étatACC === 1 ? isConfirmed : true);
+           const label2 = formatOptionLabel("Retrait provisoire", child.étatACC === 2 ? isConfirmed : true);
+           const label3 = formatOptionLabel("Retrait définitif", child.étatACC === 3 ? isConfirmed : true);
+           const label0 = formatOptionLabel("Arrêté", false);
 
-                const label1 = formatOptionLabel("En cours", child.étatACC === 1 ? isConfirmed : true);
-                const label2 = formatOptionLabel("Retrait provisoire", child.étatACC === 2 ? isConfirmed : true);
-                const label3 = formatOptionLabel("Retrait définitif", child.étatACC === 3 ? isConfirmed : true);
-                const label0 = formatOptionLabel("Arrêté", false);
-
-                return `
-                  <div class="p-3.5 flex items-center justify-between gap-3 text-sm ${isOverMax ? "bg-red-50 text-red-900" : "bg-white"}">
-                    <div>
-                      <div class="font-bold">${labelAccompagne}</div>
-                      <div class="text-xs ${isOverMax ? "text-red-700 font-semibold" : "text-slate-500"}">Durée : ${child.duréeACC} an(s)</div>
-                    </div>
-                    <select onchange="onInlineEtatChange(${idx}, this.value)" class="p-1.5 rounded-lg text-xs font-bold border ${selectClass}">
-                      <option value="1" ${child.étatACC === 1 ? "selected" : ""}>🟢 \u00A0${label1}</option>
-                      <option value="2" ${child.étatACC === 2 ? "selected" : ""}>🟠 \u00A0${label2}</option>
-                      <option value="3" ${child.étatACC === 3 ? "selected" : ""}>⚫ \u00A0${label3}</option>
-                      <option value="0" ${child.étatACC === 0 ? "selected" : ""}>🔴 \u00A0${label0}</option>
-                    </select>
-                  </div>`;
-              }).join("");
-        }
+           return `
+             <div class="p-3.5 flex items-center justify-between gap-3 text-sm ${isOverMax ? "bg-red-50 text-red-900" : "bg-white"}">
+               <div>
+                <div class="font-bold">${labelAccompagne}</div>
+                 <div class="text-xs ${isOverMax ? "text-red-700 font-semibold" : "text-slate-500"}">Durée : ${child.duréeACC} an(s)</div>
+               </div>
+               <select onchange="onInlineEtatChange(${idx}, this.value)" class="p-1.5 rounded-lg text-xs font-bold border ${selectClass}">
+                 <option value="1" ${child.étatACC === 1 ? "selected" : ""}>🟢 \u00A0${label1}</option>
+                 <option value="2" ${child.étatACC === 2 ? "selected" : ""}>🟠 \u00A0${label2}</option>
+                 <option value="3" ${child.étatACC === 3 ? "selected" : ""}>⚫ \u00A0${label3}</option>
+                 <option value="0" ${child.étatACC === 0 ? "selected" : ""}>🔴 \u00A0${label0}</option>
+               </select>
+             </div>`;
+         }).join("");
+      }
           // Modification inline de l'état d'un accompagné (sauvegarde immédiate + marqueur)
           // Cas particulier : si l'import me dit qu'un accompagné est "en cours", alors qu'il avait dit avant qu'il était en "retrait provisoire", cette information fait foi, et doit s'imposer.
        function onInlineEtatChange(childIdx, newVal) {
@@ -1907,7 +1907,6 @@
       acc.dateFuture = document.getElementById("inp-dateFuture").value;
       acc.dispoFuture = document.getElementById("inp-dispoFuture").value.trim();
       acc.obsDispos = document.getElementById("inp-obsDispos").value.trim();
-      acc.disponibilites = computeDispoSummary(acc);
       
       // 3. Validation des modifications in-line des accompagnés
       acc.listeAccompagnés = JSON.parse(JSON.stringify(currentAccompagnésTemp));
@@ -1928,7 +1927,7 @@
       updatePointZoneHeader(acc);
       const dispoHeader = document.getElementById("title-zone-dispos");
       if (dispoHeader) {
-        dispoHeader.textContent = `Disponibilités : ${acc.disponibilites}`;
+        dispoHeader.textContent = `Disponibilités : ${computeDispoSummary(acc)}`;
       }
     }
 
