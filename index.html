@@ -3,10 +3,13 @@
   VERSION     : 2.1
   DATE        : 10-12-2026
   (⚠️ Mettre à jour les constantes APP_VERSION et APP_VERSION_DATE !)
+  
   DESCRIPTION : Gestion des accompagnateurs, points annuels, disponibilités et accompagnés.
                 Gestion du statut "Retrait provisoire" (pour les accompagnés)
                 Garde-fous d'import
                 Correctifs :
+                - Mise à jour transparente de l'app après diffusion d'une nouvelle version sur GitHub
+                - Ajout d'une fonctionnalité d'Administration : "Réinitilialiser l'app seule" (reinitialiserAppSeule)
                 - suppression du champ "disponibilites" du JSON (donnée dérivée) et du titre de la zone "Disponibilités"
 ====================================================================== -->
 <!DOCTYPE html>
@@ -332,10 +335,10 @@
      <!-- Bandeau d'état fixe : Version & Horodatages clés -->
       <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 text-xs text-slate-600 space-y-1">
         <p class="italic">
-          Version <span id="adm-appVersion">-</span> (mise à jour le <span id="adm-appVersionDate">-</span>)
+          Version <span id="adm-appVersion">-</span> (mise à jour du <span id="adm-appVersionDate">-</span>)
         </p>
-        <p><strong>Dernière sauvegarde complète :</strong> <span id="adm-dateSauvegarde">-</span></p>
-        <p><strong>Dernière modification des données :</strong> <span id="adm-dateLastModif">-</span></p>
+        <p><strong>Dernière sauvegarde :</strong> <span id="adm-dateSauvegarde">-</span></p>
+        <p><strong>Dernière modification :</strong> <span id="adm-dateLastModif">-</span></p>
       </div>
 
       <!-- Zone 1 : ⤵️ Importer (CSV) -->
@@ -441,21 +444,31 @@
           <span id="icon-adm-backup" class="text-slate-400">▼</span>
         </div>
 
-        <div id="adm-backup" class="p-4 space-y-4">
+      <div id="adm-backup" class="p-4 space-y-4">
           <button onclick="exportBackupJSON()" class="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700 shadow-sm">
-               💾     Sauvegarder toute la base
+               💾     Sauvegarder la base
           </button>
 
           <div class="pt-3 border-t border-slate-200 space-y-2">
-            <label class="block font-bold text-slate-800">Restaurer la base depuis un fichier JSON</label>
+            <label class="block font-medium text-slate-800">Restauration de la base (depuis un fichier JSON)</label>
             <input type="file" id="file-json-restore" accept=".json" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700" />
             <button onclick="restoreBackupJSON()" class="w-full py-2 bg-slate-700 text-white font-semibold rounded-lg hover:bg-slate-800">
               🔄     Restaurer la sauvegarde
             </button>
           </div>
+
+          <!-- Réinitialisation de l'app seule (mise à jour forcée sans toucher aux données) -->
+          <div class="pt-3 border-t border-slate-200 space-y-2">
+            <label class="block font-medium text-slate-800">Force la mise à jour de l'application (nouvelle version)</label>
+            <button onclick="reinitialiserAppSeule()" class="w-full py-2.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center space-x-2">
+              <span>🔄</span>
+              <span>Réinitialiser l'app seule</span>
+            </button>
+          </div>
+
           <!-- Bouton de réinitialisation totale -->
           <div class="pt-3 border-t border-slate-200 space-y-2">
-            <label class="block font-bold text-slate-800">Réinitialiser complètement l'app et sa base</label>
+            <label class="block font-medium text-slate-800">Réinitialisation totale (app et base)</label>
             <button onclick="reinitialiserRespACC()" class="w-full py-2.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center space-x-2">
               <span>⚠️</span>
               <span>Réinitialiser respACC</span>
@@ -1532,6 +1545,39 @@
       reader.readAsText(fileInput.files[0], "UTF-8");
     }
 
+    async function reinitialiserAppSeule() {
+      const message =
+        "🔄 Mise à jour de l'application :\n\n" +
+        "L'application va nettoyer son cache et se recharger pour récupérer la dernière version disponible. " +
+        "Vos données (accompagnateurs, points et paramètres) sont conservées.\n\n" +
+        "Voulez-vous continuer ?";
+
+      if (!confirm(message)) return;
+
+      try {
+        // 1. Désenregistrement des Service Workers et nettoyage des caches PWA
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const reg of regs) {
+            await reg.unregister();
+          }
+        }
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          for (const key of keys) {
+            await caches.delete(key);
+          }
+        }
+
+        // 2. Réinitialisation du marqueur de version installée (sans toucher à IndexedDB)
+        localStorage.removeItem("respacc_installed_version");
+        location.reload();
+      } catch (err) {
+        alert("Erreur lors de la mise à jour de l'application : " + err.message);
+        location.reload();
+      }
+    }
+    
     async function reinitialiserRespACC() {
       const message = "⚠️ ATTENTION :\n\nCette action va effacer définitivement toutes vos données locales, vos accompagnateurs et vos paramètres (retour à l'état initial JSON0).\n\nÊtes-vous absolument sûr de vouloir réinitialiser respACC ?";
       if (!confirm(message)) return;
