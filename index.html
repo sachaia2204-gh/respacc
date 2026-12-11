@@ -1,17 +1,43 @@
 <!-- =====================================================================
   APPLICATION : Suivi respACC
-  VERSION     : 2.1
+  VERSION     : 2.2
   DATE        : 11-12-2026
   (⚠️ Mettre à jour les constantes APP_VERSION et APP_VERSION_DATE !)
   
-  DESCRIPTION : Gestion des accompagnateurs, points annuels, disponibilités et accompagnés.
-                Gestion du statut "Retrait provisoire" (pour les accompagnés)
-                Garde-fous d'import
-                Correctifs :
-                - Mise à jour transparente de l'app après diffusion d'une nouvelle version sur GitHub
-                - Ajout d'une fonctionnalité d'Administration : "Réinitilialiser l'app seule" (reinitialiserAppSeule)
-                - suppression du champ "disponibilites" du JSON (donnée dérivée) et du titre de la zone "Disponibilités"
-====================================================================== -->
+  DESCRIPTION :
+    Web-app d'aide au suivi pour les responsables d'accompagnement de secteur.
+    Accessible sur tout appareil (ordinateur,smartphone) par lien sécurisé sur plateforme d'hébergement statique publique (GitHub Pages)
+    Pour des raisons de confidentialité et de disponibilité même hors-connexion réseau, les données sont stockées uniquement en local, et échangeables entre appareils par sauvegarde/restauration (fichier JSON)
+    La web-app rend facilement disponible les données accompagnateurs & disponibilités du fichier SuiviDA
+    Elle aide en retour à la mise à jour manuelle de SuiviDA, ou de la base Emma-connect (liste réelle des accompagnés)
+
+    - "Synchronisation" avec le fichier partagé "Suivi DA" (SharePoint) : accompagnateurs et disponibilités
+    - Liste des accompagnateurs et de leurs accompagnés, selon l'extraction Emma-connect (SuiviDA)
+    - Point Accompagnateurs avec objectif de suivi annuel
+    - Gestion des disponibilités actuelles et futures (importé de SuiviDA et exporté en CSV pour mise à jour manuelle dans SuiviDA)
+    - Gestion de la liste réelle des accompagnés (durée d'accompagnement et alert si > 6 ans, état (en cours/arrêté/Retrait provisoire ou définitif))
+    - Export du "Point Accompagné" à destination du DA (liste réelle et états à confirmer/confirmés)
+    - Fonction d'administration (sauvegarde/restauration de la base de données locale)
+
+    Version 1 à 2 (26/11/2026)
+    Gestion des accompagnateurs, points annuels, disponibilités et accompagnés.
+    Gestion du statut "Retrait provisoire" (pour les accompagnés)
+    Garde-fous d'import
+
+  Version 2.1 (08/12/2026)
+    Ajout d'une fonctionnalité d'Administration : "Réinitilialiser l'app seule" (reinitialiserAppSeule)
+    Correctifs : 
+      - suppression du champ "disponibilites" du JSON (donnée dérivée) et du titre de la zone "Disponibilités"
+
+  Version 2.2 (11/12/2026)
+    Ajout d'un champ « Observations accompagnés" dans la zone "Disponibilités" (exportée)
+    Ajout Liseré rouge sombre sur les champs confidentiels du Point
+    Ajout de colonnes dans l'export Point Acomopagnés :
+      - Pour l'accompagnateur : état (actif/inactif), cheminementCO
+      - Pour l'accompagné : obsAccompagnés et (confirmé/àconfirmer). "A confirmer" signifie que l'étatACC récolté sur le terrain demande à être confirmé dans Emma-connect.
+    Correctifs :
+      - compteur d'anomalie de fragments parsés
+                ====================================================================== -->
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -256,14 +282,14 @@
 
           <div>
             <label for="inp-difficultesACC" class="block text-xs font-semibold text-slate-700 uppercase mb-1">Observations / Difficultés rencontrées</label>
-            <textarea id="inp-difficultesACC" rows="3" oninput="marquerFicheModifiee()" placeholder="Notes libres sur le suivi, difficultés..." class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"></textarea>
+            <textarea id="inp-difficultesACC" rows="3" oninput="marquerFicheModifiee()" placeholder="Notes libres sur le suivi, difficultés..." class="w-full p-2.5 border border-red-800 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-700"></textarea>
           </div>
 
           <div>
             <label for="inp-charismesACC" class="block text-xs font-semibold text-slate-700 uppercase mb-1">Charismes / Points forts</label>
-            <textarea id="inp-charismesACC" rows="2" oninput="marquerFicheModifiee()" placeholder="Dons, profils d'accompagnés recommandés..." class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"></textarea>
-          </div>
-        </div>
+            <textarea id="inp-charismesACC" rows="2" oninput="marquerFicheModifiee()" placeholder="Dons, profils d'accompagnés recommandés..." class="w-full p-2.5 border border-red-800 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-700"></textarea>
+          </div> 
+         </div>
       </div>
 
       <!-- Zone 3 : 📆 Disponibilité -->
@@ -297,9 +323,13 @@
           </div>
           <div>
             <label for="inp-obsDispos" class="block text-xs font-semibold text-slate-700 mb-1">Observations disponibilités</label>
-            <textarea id="inp-obsDispos" rows="2" oninput="marquerFicheModifiee()" class="w-full p-2.5 border border-slate-300 rounded-lg"></textarea>
+            <textarea id="inp-obsDispos" rows="6" oninput="marquerFicheModifiee()" class="w-full p-2.5 border border-slate-300 rounded-lg"></textarea>
           </div>
-        </div>
+          <div>
+            <label for="inp-obsAccompagnes" class="block text-xs font-semibold text-slate-700 mb-1">Observations accompagnés</label>
+            <textarea id="inp-obsAccompagnes" rows="6" oninput="marquerFicheModifiee()" class="w-full p-2.5 border border-slate-300 rounded-lg"></textarea>
+          </div>
+       </div>
       </div>
 
       <!-- Zone 4 : 👥 Accompagnés (Liste avec Inline Edit) -->
@@ -551,7 +581,7 @@
     /*************************************************************************
      * 1. CONFIGURATION & ÉTAT GLOBAL EN MÉMOIRE
      *************************************************************************/
-    const APP_VERSION = "2.1";
+    const APP_VERSION = "2.2";
     const APP_VERSION_DATE = "11-12-2026";
     const DB_NAME = "RespACC_DB";
     const DB_VERSION = 1;
@@ -1049,8 +1079,9 @@
             const parsedAccompagnes = parseResult.results;
 
             // Compte combien de fragments en erreur ont été générés
-            const formatErrorsCount = parsedAccompagnes.filter(c => c.prénomAccompagné.includes("erreur format")).length;
-
+            const formatErrorsCount = parsedAccompagnes.filter(
+              c => Boolean(c && c.erreurFormat) || String((c && c.prénomAccompagné) || "").includes("erreur format")
+            ).length;
             if (rawAccompagnes.trim() !== "" && parseResult.hasParsingError) {
               anomalyItems.push(`❌ <strong>Anomalie de format "Accompagné"</strong> pour ${nom} ${prenom} : ${formatErrorsCount} fragment(s) incorrect(s) détecté(s) ("${rawAccompagnes}"). Les éléments valides ont été extraits.`);
               anomalyCount += formatErrorsCount;
@@ -1425,23 +1456,44 @@
       return "Arrêté";
     }
 
-    async function exportPointAccompagnesCSV() {
+async function exportPointAccompagnesCSV() {
       const today = getTodayISO();
-      const headers = ["nom", "prénom", "dateDernierPointACC", "nomAccompagné", "prénomAccompagné", "duréeACC", "étatACC"];
+      const headers = [
+        "nom",
+        "prénom",
+        "étatAccompagnateur",
+        "cheminementCO",
+        "dateDernierPointACC",
+        "nomAccompagné",
+        "prénomAccompagné",
+        "duréeACC",
+        "étatACC",
+        "étatConfirmé"
+      ];
       const lines = [headers.join(";")];
+
       allAccompagnateurs.forEach(acc => {
+        const etatAccLabel = acc.étatAccompagnateur === 0 ? "inactif" : "actif";
+        const cheminementVal = acc.cheminementCO || "";
+
         (acc.listeAccompagnés || []).forEach(child => {
           const isErr = Boolean(child.erreurFormat) || String(child.prénomAccompagné || "").includes("erreur format");
           const cleanPrenom = (child.prénomAccompagné || "").replace(/<[^>]*>/g, "");
           const exportedPrenom = isErr ? (cleanPrenom ? `${cleanPrenom} (erreur format)` : "(erreur format)") : cleanPrenom;
+          const isConfirmed = child.étatACC !== 0 && child.etatConfirme !== false;
+          const etatConfirmeLabel = isConfirmed ? "confirmé" : "à confirmer";
+
           lines.push([
             acc.nom,
             acc.prénom,
+            etatAccLabel,
+            cheminementVal,
             formatDateFull(acc.dateDernierPointACC),
             child.nomAccompagné,
             exportedPrenom,
             child.duréeACC,
-            formatEtatACCLabel(child.étatACC)
+            formatEtatACCLabel(child.étatACC),
+            etatConfirmeLabel
           ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";"));
         });
       });
@@ -1460,29 +1512,60 @@
       }
     }
 
-      async function exportDisponibilitesCSV() {
-        const today = getTodayISO();
-        const headers = ["nom", "prénom", "province", "secteur", "dateActuelle", "dispoActuelle", "dateFuture", "dispoFuture", "obsDispos"];
-        const lines = [headers.join(";")];
-        allAccompagnateurs.forEach(acc => {
-          if (acc.dateActuelle || acc.dispoActuelle || acc.dateFuture || acc.dispoFuture || acc.obsDispos) {
-            lines.push([acc.nom, acc.prénom, acc.province, acc.secteur, formatDateFull(acc.dateActuelle), acc.dispoActuelle, formatDateFull(acc.dateFuture), acc.dispoFuture, acc.obsDispos].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";"));
+    async function exportDisponibilitesCSV() {
+            const today = getTodayISO();
+            const headers = [
+              "nom",
+              "prénom",
+              "province",
+              "secteur",
+              "dateActuelle",
+              "dispoActuelle",
+              "dateFuture",
+              "dispoFuture",
+              "obsDispos",
+              "obsAccompagnes"
+            ];
+            const lines = [headers.join(";")];
+
+            allAccompagnateurs.forEach(acc => {
+              if (
+                acc.dateActuelle ||
+                acc.dispoActuelle ||
+                acc.dateFuture ||
+                acc.dispoFuture ||
+                acc.obsDispos ||
+                acc.obsAccompagnes
+              ) {
+                lines.push([
+                  acc.nom,
+                  acc.prénom,
+                  acc.province,
+                  acc.secteur,
+                  formatDateFull(acc.dateActuelle),
+                  acc.dispoActuelle,
+                  formatDateFull(acc.dateFuture),
+                  acc.dispoFuture,
+                  acc.obsDispos,
+                  acc.obsAccompagnes
+                ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";"));
+              }
+            });
+
+            const exportOk = await sauvegarderOuTelechargerFichier(
+              lines.join("\n"),
+              `Export Disponibilités ${formatDateFilename(today)}.csv`,
+              "text/csv;charset=utf-8;",
+              "export"
+            );
+
+            if (exportOk) {
+              params.dateExportDispos = today;
+              await saveParamsToDB();
+              refreshAdminUI();
+            }
           }
-        });
 
-        const exportOk = await sauvegarderOuTelechargerFichier(
-          lines.join("\n"),
-          `Export Disponibilités ${formatDateFilename(today)}.csv`,
-          "text/csv;charset=utf-8;",
-          "export"
-        );
-
-        if (exportOk) {
-          params.dateExportDispos = today;
-          await saveParamsToDB();
-          refreshAdminUI();
-        }
-      }
 
     async function exportBackupJSON() {
       const nowISO = getNowISO();
@@ -1857,6 +1940,7 @@
       document.getElementById("inp-dateFuture").value = acc.dateFuture || "";
       document.getElementById("inp-dispoFuture").value = acc.dispoFuture || "";
       document.getElementById("inp-obsDispos").value = acc.obsDispos || "";
+      document.getElementById("inp-obsAccompagnes").value = acc.obsAccompagnes || "";
       document.getElementById("title-zone-dispos").textContent = `Disponibilités : ${computeDispoSummary(acc)}`;
 
       // Zone Accompagnés
@@ -1954,6 +2038,7 @@
       acc.dateFuture = document.getElementById("inp-dateFuture").value;
       acc.dispoFuture = document.getElementById("inp-dispoFuture").value.trim();
       acc.obsDispos = document.getElementById("inp-obsDispos").value.trim();
+      acc.obsAccompagnes = document.getElementById("inp-obsAccompagnes").value.trim();
       
       // 3. Validation des modifications in-line des accompagnés
       acc.listeAccompagnés = JSON.parse(JSON.stringify(currentAccompagnésTemp));
