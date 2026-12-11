@@ -446,22 +446,23 @@
 
       <div id="adm-backup" class="p-4 space-y-4">
           <button onclick="exportBackupJSON()" class="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700 shadow-sm">
-               💾\u00A0\u00A0Sauvegarder la base
+               💾&nbsp;&nbsp;Sauvegarder la base
           </button>
 
           <div class="pt-3 border-t border-slate-200 space-y-2">
             <label class="block font-medium text-slate-800">Restauration de la base (depuis un fichier JSON)</label>
             <input type="file" id="file-json-restore" accept=".json" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700" />
-            <button onclick="restoreBackupJSON()" class="w-full py-2 bg-slate-700 text-white font-semibold rounded-lg hover:bg-slate-800">
-              🔄\u00A0\u00A0Restaurer la sauvegarde
+            <button onclick="restoreBackupJSON()" class="w-full py-2.5 bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white font-bold rounded-lg shadow-sm flex items-center justify-center gap-3">
+              <span>🔄</span>
+              <span>Restaurer la sauvegarde</span>
             </button>
           </div>
 
           <!-- Réinitialisation de l'app seule (mise à jour forcée sans toucher aux données) -->
           <div class="pt-3 border-t border-slate-200 space-y-2">
             <label class="block font-medium text-slate-800">Force la mise à jour de l'application (obtenir la nouvelle version)</label>
-            <button onclick="reinitialiserAppSeule()" class="w-full py-2.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center space-x-2">
-              <span>🆕\u00A0\u00A0</span>
+            <button onclick="reinitialiserAppSeule()" class="w-full py-2.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center gap-3">
+              <span>🆕</span>
               <span>Réinitialiser l'app seule</span>
             </button>
           </div>
@@ -469,8 +470,8 @@
           <!-- Bouton de réinitialisation totale -->
           <div class="pt-3 border-t border-slate-200 space-y-2">
             <label class="block font-medium text-slate-800">Réinitialisation totale (logiciel et base de données)</label>
-            <button onclick="reinitialiserRespACC()" class="w-full py-2.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center space-x-2">
-              <span>⚠️\u00A0\u00A0</span>
+            <button onclick="reinitialiserRespACC()" class="w-full py-2.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center gap-3">
+              <span>⚠️</span>
               <span>Réinitialiser respACC</span>
             </button>
           </div>
@@ -531,8 +532,8 @@
 
           <!-- Bouton intégré dans la zone Paramètres -->
           <div class="pt-3 border-t border-slate-200">
-            <button onclick="saveAdminParams()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center space-x-2">
-               <span>💾\u00A0\u00A0</span>
+            <button onclick="saveAdminParams()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center gap-3">
+               <span>💾</span>
                 <span>Enregistrer</span>
             </button>
           </div>
