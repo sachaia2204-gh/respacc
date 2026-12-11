@@ -446,31 +446,31 @@
 
       <div id="adm-backup" class="p-4 space-y-4">
           <button onclick="exportBackupJSON()" class="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700 shadow-sm">
-               💾     Sauvegarder la base
+               💾\u00A0\u00A0Sauvegarder la base
           </button>
 
           <div class="pt-3 border-t border-slate-200 space-y-2">
             <label class="block font-medium text-slate-800">Restauration de la base (depuis un fichier JSON)</label>
             <input type="file" id="file-json-restore" accept=".json" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700" />
             <button onclick="restoreBackupJSON()" class="w-full py-2 bg-slate-700 text-white font-semibold rounded-lg hover:bg-slate-800">
-              🔄     Restaurer la sauvegarde
+              🔄\u00A0\u00A0Restaurer la sauvegarde
             </button>
           </div>
 
           <!-- Réinitialisation de l'app seule (mise à jour forcée sans toucher aux données) -->
           <div class="pt-3 border-t border-slate-200 space-y-2">
-            <label class="block font-medium text-slate-800">Force la mise à jour de l'application (nouvelle version)</label>
+            <label class="block font-medium text-slate-800">Force la mise à jour de l'application (obtenir la nouvelle version)</label>
             <button onclick="reinitialiserAppSeule()" class="w-full py-2.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center space-x-2">
-              <span>🔄</span>
+              <span>🆕\u00A0\u00A0</span>
               <span>Réinitialiser l'app seule</span>
             </button>
           </div>
 
           <!-- Bouton de réinitialisation totale -->
           <div class="pt-3 border-t border-slate-200 space-y-2">
-            <label class="block font-medium text-slate-800">Réinitialisation totale (app et base)</label>
+            <label class="block font-medium text-slate-800">Réinitialisation totale (logiciel et base de données)</label>
             <button onclick="reinitialiserRespACC()" class="w-full py-2.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center space-x-2">
-              <span>⚠️</span>
+              <span>⚠️\u00A0\u00A0</span>
               <span>Réinitialiser respACC</span>
             </button>
           </div>
@@ -532,7 +532,7 @@
           <!-- Bouton intégré dans la zone Paramètres -->
           <div class="pt-3 border-t border-slate-200">
             <button onclick="saveAdminParams()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold rounded-lg shadow-sm flex items-center justify-center space-x-2">
-               <span>💾</span>
+               <span>💾\u00A0\u00A0</span>
                 <span>Enregistrer</span>
             </button>
           </div>
@@ -550,7 +550,7 @@
     /*************************************************************************
      * 1. CONFIGURATION & ÉTAT GLOBAL EN MÉMOIRE
      *************************************************************************/
-    const APP_VERSION = "2;1";
+    const APP_VERSION = "2.1";
     const APP_VERSION_DATE = "11-12-2026";
     const DB_NAME = "RespACC_DB";
     const DB_VERSION = 1;
