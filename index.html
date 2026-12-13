@@ -1805,7 +1805,7 @@ async function exportDisponibilitesCSV() {
           await saveParamsToDB();
 
           await appendAdminJournalEntry(
-            `🔄 Restauration d’une sauvegarde, le ${formatDateTimeJJMMAAAAHHMM(new Date())} (sauvegarde du ${sourceBackupDateLabel}, ${restoreFileName})`
+            `🔄 Restauration d’une sauvegarde, le ${formatDateTimeJJMMAAAAHHMM(new Date())} (${restoreFileName} du ${sourceBackupDateLabel})`
           );
 
           initFilterDropdowns();
@@ -1859,7 +1859,7 @@ async function exportDisponibilitesCSV() {
     }
     
     async function reinitialiserRespACC() {
-      const message = "⚠️ ATTENTION :\n\nCette action va effacer définitivement toutes vos données locales, vos accompagnateurs et vos paramètres (retour à l'état initial JSON0).\n\nÊtes-vous absolument sûr de vouloir réinitialiser respACC ?";
+      const message = "⚠️ ATTENTION :\n\nCette action va effacer définitivement toutes vos données locales, vos accompagnateurs et vos paramètres.\n\nÊtes-vous absolument sûr de vouloir réinitialiser respACC ?";
       if (!confirm(message)) return;
 
       // Double confirmation pour éviter toute fausse manœuvre
