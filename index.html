@@ -1,7 +1,7 @@
 <!-- =====================================================================
   APPLICATION : Suivi respACC
   VERSION     : 2.2
-  DATE        : 13-12-2026
+  DATE        : 14-12-2026
   (⚠️ Mettre à jour les constantes APP_VERSION et APP_VERSION_DATE !)
   
   DESCRIPTION :
@@ -622,7 +622,7 @@
      * 1. CONFIGURATION & ÉTAT GLOBAL EN MÉMOIRE
      *************************************************************************/
     const APP_VERSION = "2.2";
-    const APP_VERSION_DATE = "13-12-2026";
+    const APP_VERSION_DATE = "14-12-2026";
     const DB_NAME = "RespACC_DB";
     const DB_VERSION = 1;
     let db = null;
@@ -1819,15 +1819,20 @@ async function exportDisponibilitesCSV() {
       reader.readAsText(fileInput.files[0], "UTF-8");
     }
     
-    async function reinitialiserAppSeule() {
-      const message =
-        "🔄 Mise à jour de l'application :\n\n" +
-        "L'application va nettoyer son cache et se recharger pour récupérer la dernière version disponible. " +
-        "Vos données (accompagnateurs, points et paramètres) sont conservées.\n\n" +
-        "Voulez-vous continuer ?";
+async function reinitialiserAppSeule() {
+  if (!navigator.onLine) {
+    alert("Vous êtes en mode hors-connexion : connectez-vous d'abord au réseau pour mener à bien cette réinitialisation !");
+    return;
+  }
 
-      if (!confirm(message)) return;
+  const message =
+    "🔄 Mise à jour de l'application :\n\n" +
+    "L'application va nettoyer son cache et se recharger pour récupérer la dernière version disponible. " +
+    "Vos données (accompagnateurs, points et paramètres) sont conservées.\n\n" +
+    "Voulez-vous continuer ?";
 
+  if (!confirm(message)) return;
+  
       try {
         // 1. Désenregistrement des Service Workers et nettoyage des caches PWA
         if ("serviceWorker" in navigator) {
@@ -2433,24 +2438,28 @@ async function exportDisponibilitesCSV() {
       navigateTo("main");
     }
 
-    window.addEventListener("DOMContentLoaded", async () => {
-      await initDB();
-      await loadAllFromDB();
+window.addEventListener("DOMContentLoaded", async () => {
+      try {
+        await initDB();
+        await loadAllFromDB();
 
-      const persistedJournal = getAdminJournalHTML();
-      if (persistedJournal && !params.respacc_admin_journal) {
-        params.respacc_admin_journal = persistedJournal;
-        await saveParamsToDB();
+        const persistedJournal = getAdminJournalHTML();
+        if (persistedJournal && !params.respacc_admin_journal) {
+          params.respacc_admin_journal = persistedJournal;
+          await saveParamsToDB();
+        }
+
+        const pendingResetEntry = sessionStorage.getItem("respacc_pending_total_reset_log");
+        if (pendingResetEntry) {
+          sessionStorage.removeItem("respacc_pending_total_reset_log");
+          await appendAdminJournalEntry(pendingResetEntry);
+        }
+      } catch (err) {
+        console.error("Erreur lors de l'initialisation :", err);
+      } finally {
+        initFilterDropdowns();
+        refreshMainUI();
       }
-
-      const pendingResetEntry = sessionStorage.getItem("respacc_pending_total_reset_log");
-      if (pendingResetEntry) {
-        sessionStorage.removeItem("respacc_pending_total_reset_log");
-        await appendAdminJournalEntry(pendingResetEntry);
-      }
-
-      initFilterDropdowns();
-      refreshMainUI();
     });
   </script>
 </body>
