@@ -391,7 +391,7 @@
      <!-- Bandeau d'état fixe : Version & Horodatages clés -->
       <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 text-xs text-slate-600 space-y-1">
         <p class="italic">
-          Version <span id="adm-appVersion">-</span> (mise à jour du <span id="adm-appVersionDate">-</span>)
+          <span id="adm-appName">-</span> Version <span id="adm-appVersion">-</span> (mise à jour du <span id="adm-appVersionDate">-</span>)
         </p>
         <p><strong>Dernière sauvegarde :</strong> <span id="adm-dateSauvegarde">-</span></p>
         <p><strong>Dernière modification :</strong> <span id="adm-dateLastModif">-</span></p>
@@ -621,6 +621,7 @@
     /*************************************************************************
      * 1. CONFIGURATION & ÉTAT GLOBAL EN MÉMOIRE
      *************************************************************************/
+    const APP_NAME = "respACC";
     const APP_VERSION = "2.2";
     const APP_VERSION_DATE = "14-12-2026";
     const DB_NAME = "RespACC_DB";
@@ -2308,6 +2309,7 @@ async function reinitialiserAppSeule() {
      * 8. ÉCRAN 3 : ADMINISTRATION & PARAMÈTRES
      *************************************************************************/
     function refreshAdminUI() {
+      document.getElementById("adm-appName").textContent = APP_NAME;
       document.getElementById("adm-appVersion").textContent = APP_VERSION;
       document.getElementById("adm-appVersionDate").textContent = formatDateFull(APP_VERSION_DATE);
       document.getElementById("adm-dateExtractionBDD").textContent = formatDateFull(params.dateExtractionBDD);
@@ -2372,6 +2374,7 @@ async function reinitialiserAppSeule() {
       document.getElementById("screen-detail").classList.add("hidden");
       document.getElementById("screen-admin").classList.add("hidden");
       currentScreen = screen;
+      
      // 2. Si on revient sur l'écran principal, on restaure la position
       if (screen === "main") {
         window.setTimeout(() => {
