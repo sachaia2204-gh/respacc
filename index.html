@@ -46,6 +46,7 @@
         - toutefois une purge optionnelle est prévue dans le code, commentée aujourd'hui [TAG: OPTION_PURGE_JOURNAL_ADMIN]
       Correctifs :
         - compteur d'anomalie de fragments parsés
+        - adoption de la stratégie Network First (voir sw.js V2.2)
                 ====================================================================== -->
 <!DOCTYPE html>
 <html lang="fr">
@@ -1820,20 +1821,20 @@ async function exportDisponibilitesCSV() {
       reader.readAsText(fileInput.files[0], "UTF-8");
     }
     
-async function reinitialiserAppSeule() {
-  if (!navigator.onLine) {
-    alert("Vous êtes en mode hors-connexion : connectez-vous d'abord au réseau pour mener à bien cette réinitialisation !");
-    return;
-  }
+    async function reinitialiserAppSeule() {
+      if (!navigator.onLine) {
+        alert("Vous êtes en mode hors-connexion : connectez-vous d'abord au réseau pour mener à bien cette réinitialisation !");
+        return;
+      }
 
-  const message =
-    "🔄 Mise à jour de l'application :\n\n" +
-    "L'application va nettoyer son cache et se recharger pour récupérer la dernière version disponible. " +
-    "Vos données (accompagnateurs, points et paramètres) sont conservées.\n\n" +
-    "Voulez-vous continuer ?";
+      const message =
+        "🔄 Mise à jour de l'application :\n\n" +
+        "L'application va nettoyer son cache et se recharger pour récupérer la dernière version disponible. " +
+        "Vos données (accompagnateurs, points et paramètres) sont conservées.\n\n" +
+        "Voulez-vous continuer ?";
 
-  if (!confirm(message)) return;
-  
+      if (!confirm(message)) return;
+
       try {
         // 1. Désenregistrement des Service Workers et nettoyage des caches PWA
         if ("serviceWorker" in navigator) {
@@ -1848,9 +1849,6 @@ async function reinitialiserAppSeule() {
             await caches.delete(key);
           }
         }
-
-        // 2. Réinitialisation du marqueur de version installée (sans toucher à IndexedDB)
-        localStorage.removeItem("respacc_installed_version");
 
         await appendAdminJournalEntry(
           `🆕 Réinitialisation de respACC seule, le ${formatDateTimeJJMMAAAAHHMM(new Date())}`,
