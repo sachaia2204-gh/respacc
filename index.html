@@ -1,7 +1,7 @@
 <!-- =====================================================================
   APPLICATION : Suivi respACC
   VERSION     : 2.2
-  DATE        : 14-12-2026
+  DATE        : 15-12-2026
   (⚠️ Mettre à jour les constantes APP_VERSION et APP_VERSION_DATE !)
   
   DESCRIPTION :
@@ -44,7 +44,11 @@
         - traçant imports, exports, sauvegardes, restaurations, réinitialisations et modifications de paramètres
         - le journal est cosnervé par défaut lors d'une réinitialisation totale
         - toutefois une purge optionnelle est prévue dans le code, commentée aujourd'hui [TAG: OPTION_PURGE_JOURNAL_ADMIN]
-      Correctifs :
+      (15/12/2026)
+        Ajout d'un asterix noir pour marquer tous les champs obligatoires, et mention explicite des champs confidentiels (rouge sombre)
+        Ajout d'un contrôle des champs obligatoires à l'enregistrement des paramètres
+        Rappel de configuration nécessaire des Paramètres après réinitialisation totale et restauration de la base
+        Correctifs :
         - compteur d'anomalie de fragments parsés
         - adoption de la stratégie Network First (voir sw.js V2.2)
                 ====================================================================== -->
@@ -302,12 +306,12 @@
           </div>
 
           <div>
-            <label for="inp-difficultesACC" class="block text-xs font-semibold text-slate-700 uppercase mb-1">Observations / Difficultés rencontrées</label>
+            <label for="inp-difficultesACC" class="block text-xs font-semibold text-slate-700 uppercase mb-1">Observations / Difficultés rencontrées <span class="text-[10px] italic font-normal normal-case text-red-900/80">(confidentiel)</span></label>
             <textarea id="inp-difficultesACC" rows="3" oninput="marquerFicheModifiee()" placeholder="Notes libres sur le suivi, difficultés..." class="w-full p-2.5 border border-red-800 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-700"></textarea>
           </div>
 
           <div>
-            <label for="inp-charismesACC" class="block text-xs font-semibold text-slate-700 uppercase mb-1">Charismes / Points forts</label>
+            <label for="inp-charismesACC" class="block text-xs font-semibold text-slate-700 uppercase mb-1">Charismes / Points forts <span class="text-[10px] italic font-normal normal-case text-red-900/80">(confidentiel)</span></label>
             <textarea id="inp-charismesACC" rows="2" oninput="marquerFicheModifiee()" placeholder="Dons, profils d'accompagnés recommandés..." class="w-full p-2.5 border border-red-800 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-700"></textarea>
           </div> 
          </div>
@@ -431,7 +435,7 @@
           <div class="border border-slate-200 rounded-lg p-3 space-y-3">
             <h3 class="font-bold text-slate-800">1. Fichier Accompagnateurs (.CSV)</h3>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Date d'extraction d'Emma-connect (obligatoire) :</label>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Date d'extraction d'Emma-connect <span class="text-slate-900 font-bold">*</span> :</label>
               <input type="date" id="inp-import-bdd-date" class="p-2 border border-slate-300 rounded-md text-sm" />
             </div>
             <div>
@@ -454,7 +458,7 @@
           <div class="border border-slate-200 rounded-lg p-3 space-y-3">
             <h3 class="font-bold text-slate-800">2. Fichier Disponibilités (.CSV)</h3>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Date de l'export Suivi DA :</label>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Date de l'export Suivi DA <span class="text-slate-900 font-bold">*</span> :</label>
               <input type="date" id="inp-import-suivida-date" class="p-2 border border-slate-300 rounded-md text-sm" />
             </div>
             <div>
@@ -560,19 +564,19 @@
         </div>
         <div id="adm-params" class="hidden p-4 space-y-4 text-sm">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Nom du RespACC</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nom du RespACC <span class="text-slate-900 font-bold">*</span></label>
             <input type="text" id="param-nomRespACC" oninput="this.value = this.value.toUpperCase(); marquerParametresModifies();" class="w-full p-2 border border-slate-300 rounded-md uppercase" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Prénom du RespACC</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Prénom du RespACC <span class="text-slate-900 font-bold">*</span></label>
             <input type="text" id="param-prenomRespACC" oninput="marquerParametresModifies()" class="w-full p-2 border border-slate-300 rounded-md" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Secteur du RespACC</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Secteur du RespACC <span class="text-slate-900 font-bold">*</span></label>
             <select id="param-secteurRespACC" onchange="marquerParametresModifies()" class="w-full p-2 bg-white border border-slate-300 rounded-md"></select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Durée maximum recommandée d'un accompagnement (années)</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Durée maximum recommandée d'un accompagnement (années) <span class="text-slate-900 font-bold">*</span></label>
             <input type="number" id="param-dureeMaxACC" oninput="marquerParametresModifies()" class="w-full p-2 border border-slate-300 rounded-md" />
           </div>
 
@@ -624,7 +628,7 @@
      *************************************************************************/
     const APP_NAME = "respACC";
     const APP_VERSION = "2.2";
-    const APP_VERSION_DATE = "14-12-2026";
+    const APP_VERSION_DATE = "15-12-2026";
     const DB_NAME = "RespACC_DB";
     const DB_VERSION = 1;
     let db = null;
@@ -1673,7 +1677,7 @@
           }
         }
 
-async function exportDisponibilitesCSV() {
+    async function exportDisponibilitesCSV() {
       const today = getTodayISO();
       const headers = [
         "nom",
@@ -1814,6 +1818,15 @@ async function exportDisponibilitesCSV() {
           refreshMainUI();
           refreshAdminUI();
           alert("Restauration réussie !");
+
+          const missingCoreParams =
+            !(params.nomRespACC || "").trim() ||
+            !(params.prenomRespACC || "").trim() ||
+            !(params.secteurRespACC || "").trim();
+
+          if (missingCoreParams) {
+            alert("Configurez maintenant vos paramètres.");
+          }
         } catch (err) {
           alert("Erreur : " + err.message);
         }
@@ -1821,20 +1834,20 @@ async function exportDisponibilitesCSV() {
       reader.readAsText(fileInput.files[0], "UTF-8");
     }
     
-    async function reinitialiserAppSeule() {
-      if (!navigator.onLine) {
-        alert("Vous êtes en mode hors-connexion : connectez-vous d'abord au réseau pour mener à bien cette réinitialisation !");
-        return;
-      }
+async function reinitialiserAppSeule() {
+  if (!navigator.onLine) {
+    alert("Vous êtes en mode hors-connexion : connectez-vous d'abord au réseau pour mener à bien cette réinitialisation !");
+    return;
+  }
 
-      const message =
-        "🔄 Mise à jour de l'application :\n\n" +
-        "L'application va nettoyer son cache et se recharger pour récupérer la dernière version disponible. " +
-        "Vos données (accompagnateurs, points et paramètres) sont conservées.\n\n" +
-        "Voulez-vous continuer ?";
+  const message =
+    "🔄 Mise à jour de l'application :\n\n" +
+    "L'application va nettoyer son cache et se recharger pour récupérer la dernière version disponible. " +
+    "Vos données (accompagnateurs, points et paramètres) sont conservées.\n\n" +
+    "Voulez-vous continuer ?";
 
-      if (!confirm(message)) return;
-
+  if (!confirm(message)) return;
+  
       try {
         // 1. Désenregistrement des Service Workers et nettoyage des caches PWA
         if ("serviceWorker" in navigator) {
@@ -1918,6 +1931,7 @@ async function exportDisponibilitesCSV() {
         // [TAG: OPTION_PURGE_JOURNAL_ADMIN] — Fin bloc optionnel
 
         sessionStorage.setItem("respacc_pending_total_reset_log", totalResetEntry);
+        sessionStorage.setItem("respacc_pending_post_reset_notice", "1");
 
         // 3. Désenregistrement des Service Workers et nettoyage des caches PWA
         if ('serviceWorker' in navigator) {
@@ -2237,10 +2251,10 @@ async function exportDisponibilitesCSV() {
              </div>`;
          }).join("");
       }
-          // Modification inline de l'état d'un accompagné (sauvegarde immédiate + marqueur)
-          // Cas particulier : si l'import me dit qu'un accompagné est "en cours", alors qu'il avait dit avant qu'il était en "retrait provisoire", cette information fait foi, et doit s'imposer.
-       function onInlineEtatChange(childIdx, newVal) {
-          if (!currentAccompagnésTemp[childIdx]) return;
+    // Modification inline de l'état d'un accompagné (sauvegarde immédiate + marqueur)
+    // Cas particulier : si l'import me dit qu'un accompagné est "en cours", alors qu'il avait dit avant qu'il était en "retrait provisoire", cette information fait foi, et doit s'imposer.
+    function onInlineEtatChange(childIdx, newVal) {
+       if (!currentAccompagnésTemp[childIdx]) return;
           const parsedVal = parseInt(newVal, 10);
           currentAccompagnésTemp[childIdx].étatACC = parsedVal;
           currentAccompagnésTemp[childIdx].etatConfirme = false;
@@ -2331,10 +2345,20 @@ async function exportDisponibilitesCSV() {
     function marquerParametresModifies() { parametresModifies = true; }
 
     async function saveAdminParams() {
-      params.nomRespACC = document.getElementById("param-nomRespACC").value.toUpperCase().trim();
-      params.prenomRespACC = document.getElementById("param-prenomRespACC").value.trim();
-      params.secteurRespACC = document.getElementById("param-secteurRespACC").value;
-      params.dureeMaxACC = parseInt(document.getElementById("param-dureeMaxACC").value, 10) || 6;
+      const nomVal = document.getElementById("param-nomRespACC").value.toUpperCase().trim();
+      const prenomVal = document.getElementById("param-prenomRespACC").value.trim();
+      const secteurVal = document.getElementById("param-secteurRespACC").value;
+      const dureeVal = parseInt(document.getElementById("param-dureeMaxACC").value, 10);
+
+      if (!nomVal || !prenomVal || !secteurVal || isNaN(dureeVal) || dureeVal < 1) {
+        alert("Veuillez renseigner obligatoirement vos nom et prénom et secteur, ainsi qu'une durée maximum valide avant d'enregistrer.");
+        return;
+      }
+
+      params.nomRespACC = nomVal;
+      params.prenomRespACC = prenomVal;
+      params.secteurRespACC = secteurVal;
+      params.dureeMaxACC = dureeVal;
       // AVANT : params.dateLastModif = getTodayISO();
       params.dateLastModif = getNowISO();
       // Recalcule duréeMax pour tous les accompagnés si le seuil a changé
@@ -2399,29 +2423,29 @@ async function exportDisponibilitesCSV() {
     }
 
  
- function updatePointZoneHeader(acc) {
-      const headerTitle = document.getElementById("title-zone-point");
-      if (!headerTitle) return;
-      
-      const currentYear = new Date().getFullYear();
-      let dateText = "jamais";
-      let needsAlert = true;
+    function updatePointZoneHeader(acc) {
+        const headerTitle = document.getElementById("title-zone-point");
+        if (!headerTitle) return;
+        
+        const currentYear = new Date().getFullYear();
+        let dateText = "jamais";
+        let needsAlert = true;
 
-      if (acc.dateDernierPointACC) {
-        const [yyyy, mm, dd] = acc.dateDernierPointACC.split("-");
-        dateText = `le ${dd}/${mm}/${yyyy}`;
-        if (parseInt(yyyy, 10) === currentYear) {
-          needsAlert = false;
+        if (acc.dateDernierPointACC) {
+          const [yyyy, mm, dd] = acc.dateDernierPointACC.split("-");
+          dateText = `le ${dd}/${mm}/${yyyy}`;
+          if (parseInt(yyyy, 10) === currentYear) {
+            needsAlert = false;
+          }
         }
-      }
 
-      let html = `Point : ${dateText}`;
-      if (needsAlert) {
-        html += ` <span class="ml-2 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-bold rounded-full inline-flex items-center">⚠️ Point annuel à faire</span>`;
+        let html = `Point : ${dateText}`;
+        if (needsAlert) {
+          html += ` <span class="ml-2 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-bold rounded-full inline-flex items-center">⚠️ Point annuel à faire</span>`;
+        }
+        
+        headerTitle.innerHTML = html;
       }
-      
-      headerTitle.innerHTML = html;
-    }
 
     function navigateBack() {
       if (currentScreen === "detail" && ficheDetailModifiee) {
@@ -2439,7 +2463,7 @@ async function exportDisponibilitesCSV() {
       navigateTo("main");
     }
 
-window.addEventListener("DOMContentLoaded", async () => {
+    window.addEventListener("DOMContentLoaded", async () => {
       try {
         await initDB();
         await loadAllFromDB();
@@ -2460,6 +2484,11 @@ window.addEventListener("DOMContentLoaded", async () => {
       } finally {
         initFilterDropdowns();
         refreshMainUI();
+        const pendingPostResetNotice = sessionStorage.getItem("respacc_pending_post_reset_notice");
+        if (pendingPostResetNotice) {
+          sessionStorage.removeItem("respacc_pending_post_reset_notice");
+          alert("Commencez par configurer les paramètres de l'application.");
+        }
       }
     });
   </script>
