@@ -1,33 +1,34 @@
 <!-- =====================================================================
-  APPLICATION : Suivi respACC - Aide au suiv pour les responsables d'accompagnement
+  APPLICATION : Suivi respACC - Aide au suivi pour les responsables d'accompagnement
   VERSION     : 2.3
   DATE        : 15-12-2026
   (⚠️ Mettre à jour les constantes APP_VERSION et APP_VERSION_DATE !)
   
   DESCRIPTION :
 
-    RespACC est un outils mobile d'aide au suivi destiné aux responsables d'accompagnement de secteur.
+    RespACC est un outil mobile d'aide au suivi destiné aux responsables d'accompagnement de secteur.
     La web-app respACC rend facilement disponible les données accompagnateurs & disponibilités du fichier commun "SuiviDA"
     Elle aide en retour à la mise à jour manuelle de "SuiviDA", ou de la base Emma-connect (liste réelle des accompagnés)
 
     Caractéristiques techniques :
       L'application "respACC" est une web-app / PWA standard (HTML, CSS/Tailwind, JavaScript, IndexedDB et Service Worker)
-      Elle est hébergée sur GitHub Pages (lien sécurisé, plateforme d'hébargement statique)
+      Elle est hébergée sur GitHub Pages (lien sécurisé, plateforme d'hébergement statique)
       Elle est donc compatible avec tout appareil récent disposant d'un navigateur moderne (iPhone, smartphones Android, Mac et PC Windows)
-      Elle fonctionne hors-connexion une fois chargée.
+      Elle fonctionne hors-connexion (une fois chargée depuis son adresse https://)
       Pour des raisons de confidentialité et de disponibilité hors-ligne, les données sont stockées uniquement en local sur l'appareil.
-      Elles sont échangeables entre appareils par sauvegarde/restauration (sauvegarde/restauration de fichier JSON), à des fins de synchronisation manuelle.
-      Les données "métier" (accompagnateurs & accompagnés, disponibilités) sont importées à partir de fichiers (CSV) isssus de l'export du fichier "Suivi DA" (SharePoint), partagé entre les responsables accompagnements d'une même Province 
-      Les données mise à jour dans respACC sont exportables (Point Accompagnateurs, Export Disponibilités) au format CSV, pour aider à la mise à jour manuelle de "Suivi DA" ou de la base Emma-Connect.
+      Elles sont échangeables entre appareils par sauvegarde/restauration (fichier JSON), à des fins de synchronisation manuelle.
+      Les données "métier" (accompagnateurs & accompagnés, disponibilités) sont importées à partir de fichiers (CSV) issus de l'export du fichier "Suivi DA".
+      Nota : "Suivi DA" est le fichier web-Excel (SharePoint) partagé entre les responsables accompagnements d'une même Province.
+      Les données mises à jour dans respACC sont exportables (Point Accompagnateurs, Export Disponibilités) au format CSV, pour aider à la mise à jour manuelle de "Suivi DA" ou de la base Emma-Connect.
 
     Fonctionnalités principales :
-      - "Synchronisation" avec le fichier partagé "Suivi DA" (SharePoint) par export : SharePoint->CSV->respACC et respACC->CSV->SharePoint mis à jour manuelle): accompagnateurs et disponibilités
-      - Liste des accompagnateurs et de leurs accompagnés, identique à l'extraction Emma-connect (SuiviDA)
-      - Point Accompagnateurs avec objectif de suivi annuel
-      - Gestion des disponibilités actuelles et futures (importé de SuiviDA et exporté en CSV pour mise à jour manuelle dans SuiviDA)
-      - Gestion de la liste réelle des accompagnés (durée d'accompagnement et alert si > 6 ans, état (en cours/arrêté/Retrait provisoire ou définitif) confirmés/à confimer)
-      - Export du "Point Accompagné" à destination du DA (liste réelle et états à confirmer/confirmés)
-      - Fonction d'administration (sauvegarde/restauration de la base de données locale, import/export, réinitialisations, journal d'administration)
+      "Synchronisation" avec le fichier partagé "Suivi DA" (SharePoint) par export : SharePoint->CSV->respACC et respACC->CSV->SharePoint (mis à jour manuelle): accompagnateurs et disponibilités
+      Liste des accompagnateurs et de leurs accompagnés, identique à l'extraction Emma-connect (SuiviDA)
+      Point Accompagnateurs avec objectif de suivi annuel
+      Gestion des disponibilités actuelles et futures (importé de SuiviDA et exporté en CSV pour mise à jour manuelle dans SuiviDA)
+      Gestion de la liste réelle des accompagnés (durée d'accompagnement et alerte si > dureeMaxACC (réglable, par défaut à 6 ans), état (en cours/arrêté/Retrait provisoire ou définitif) confirmés/à confirmer)
+      Export du "Point Accompagné" à destination du DA (liste réelle et états à confirmer/confirmés)
+      Fonction d'administration (sauvegarde/restauration de la base de données locale, import/export, réinitialisations, journal d'administration)
 
     Version 1 à 2 (26/11/2026)
       Gestion des accompagnateurs, points annuels, disponibilités et accompagnés.
@@ -35,13 +36,13 @@
       Garde-fous d'import
 
     Version 2.1 (08/12/2026)
-      Ajout d'une fonctionnalité d'Administration : "Réinitilialiser l'app seule" (reinitialiserAppSeule)
+      Ajout d'une fonctionnalité d'Administration : "Réinitialiser l'app seule" (reinitialiserAppSeule)
       Correctifs : 
         - suppression du champ "disponibilites" du JSON (donnée dérivée) et du titre de la zone "Disponibilités"
 
     Version 2.2 (11/12/2026)
-      Ajout d'un champ « Observations accompagnés" (obsAccompagnés) dans la zone "Disponibilités"
-        - ce champ inclus dans exportDisponibilitesCSV (pour information), mais n'est par importé (prepareImportDisponibilites/confirmMergeDisponibilites)
+      Ajout d'un champ "Observations accompagnés" (obsAccompagnés) dans la zone "Disponibilités"
+        - ce champ inclus dans exportDisponibilitesCSV (pour information), mais n'est pas importé (prepareImportDisponibilites/confirmMergeDisponibilites)
       Ajout Liseré rouge sombre sur les champs confidentiels du Point annuel
       Ajout de colonnes dans l'export Point Accompagnés :
         - Pour l'accompagnateur : étatAccompagnateur (actif/inactif), cheminementCO
@@ -50,17 +51,20 @@
             * "Historique activité" : en bas de la zone Identité & coordonnées (#acc-identite)
             * "Historique accompagnés" : en bas dans la zone Disponibilités, non inclus dans exportDisponibilitesCSV()
             * Le "Nbre total d'accompagnés" est enregistré dans l'historique, pour donner une indication sur les possibilités de l'accompagnateur
-      Ajout d'un « Journal d'administration » (HTML riche, consultation seule, replié par défaut) :
+      Ajout d'un "Journal d'administration" (HTML riche, consultation seule, replié par défaut) :
         - traçant imports, exports, sauvegardes, restaurations, réinitialisations et modifications de paramètres
-        - le journal est cosnervé par défaut lors d'une réinitialisation totale
+        - le journal est conservé par défaut lors d'une réinitialisation totale
         - toutefois une purge optionnelle est prévue dans le code, commentée aujourd'hui [TAG: OPTION_PURGE_JOURNAL_ADMIN]
-      (15/12/2026)
-        Ajout d'un asterix noir pour marquer tous les champs obligatoires, et mention explicite des champs confidentiels (rouge sombre)
-        Ajout d'un contrôle des champs obligatoires à l'enregistrement des paramètres
-        Rappel de configuration nécessaire des Paramètres après réinitialisation totale et restauration de la base
-        Correctifs :
+      Correctifs :
         - compteur d'anomalie de fragments parsés
         - adoption de la stratégie Network First (voir sw.js V2.2)
+
+    Version 2.3 (15/12/2026)
+      Ajout d'une asterisque noir pour marquer tous les champs obligatoires, et mention explicite des champs confidentiels (rouge sombre)
+      Ajout d'un contrôle des champs obligatoires à l'enregistrement des paramètres
+      Rappel de configuration nécessaire des Paramètres après réinitialisation totale et restauration de la base
+      Affichage de la version du JSON à côté de la version de sauvegarde
+     
         
 ====================================================================== -->
 
@@ -410,7 +414,7 @@
         <p class="italic">
           <span id="adm-appName">-</span> Version <span id="adm-appVersion">-</span> (mise à jour du <span id="adm-appVersionDate">-</span>)
         </p>
-        <p><strong>Dernière sauvegarde :</strong> <span id="adm-dateSauvegarde">-</span></p>
+        <p><strong>Dernière sauvegarde :</strong> <span id="adm-dateSauvegarde">-</span><span id="adm-versionSauvegarde" class="text-slate-500"></span></p>
         <p><strong>Dernière modification :</strong> <span id="adm-dateLastModif">-</span></p>
       </div>
 
@@ -655,6 +659,7 @@
       dateExportAccompagnés: "",
       dateExportDispos: "",
       dateSauvegarde: "",
+      versionSauvegarde: "",
       dateLastModif: "",
       nomRespACC: "",
       prenomRespACC: "",
@@ -1750,6 +1755,7 @@
         const nowISO = getNowISO();
         const backupFileName = `Sauvegarde_respACC_${formatTimestampFilename()}.json`;
         params.dateSauvegarde = nowISO; // Enregistre la date et l'heure exactes dans les paramètres
+        params.versionSauvegarde = APP_VERSION;
         await saveParamsToDB();
         refreshAdminUI();
 
@@ -1793,6 +1799,7 @@
             console.info(`Restauration d'une sauvegarde issue de la version ${data.version} (version courante : ${APP_VERSION}).`);
           }
 
+          const backupVersion = (data && data.version) ? String(data.version) : "";
           const restoreFileName = fileInput.files[0].name;
           const journalAvantRestauration = getAdminJournalHTML();
           const sourceBackupDateRaw = (data && data.exportedAt) || (data.Paramétrages && data.Paramétrages.dateSauvegarde) || "";
@@ -1818,18 +1825,25 @@
             params.dateSauvegarde = getNowISO();
           }
 
+          params.versionSauvegarde = backupVersion;
           params.respacc_admin_journal = journalAvantRestauration;
           await saveParamsToDB();
 
+          const versionJournalSuffix = backupVersion ? ` [v${backupVersion}]` : "";
           await appendAdminJournalEntry(
-            `🔄 Restauration d’une sauvegarde, le ${formatDateTimeJJMMAAAAHHMM(new Date())} (${restoreFileName} du ${sourceBackupDateLabel})`
-          );
+              `🔄 Restauration d’une sauvegarde, le ${formatDateTimeJJMMAAAAHHMM(new Date())} (${restoreFileName}${versionJournalSuffix} du ${sourceBackupDateLabel})`
+            );
 
           initFilterDropdowns();
           refreshMainUI();
           refreshAdminUI();
-          alert("Restauration réussie !");
 
+          const versionNotice = backupVersion
+            ? (backupVersion !== APP_VERSION
+                ? `\n\nℹ️ Version du fichier JSON : ${backupVersion} (application actuelle : ${APP_VERSION}).`
+                : `\n\nVersion du fichier JSON : ${backupVersion}.`)
+            : "";
+          alert(`Restauration réussie !${versionNotice}`);
           const missingCoreParams =
             !(params.nomRespACC || "").trim() ||
             !(params.prenomRespACC || "").trim() ||
@@ -2341,6 +2355,9 @@ async function reinitialiserAppSeule() {
       document.getElementById("adm-dateExportDispos").textContent = formatDateFull(params.dateExportDispos);
       
       document.getElementById("adm-dateSauvegarde").textContent = formatDateTimeFull(params.dateSauvegarde);
+      document.getElementById("adm-versionSauvegarde").textContent = params.versionSauvegarde
+        ? ` (Version ${params.versionSauvegarde})`
+        : "";
       document.getElementById("adm-dateLastModif").textContent = formatDateTimeFull(params.dateLastModif);
       document.getElementById("param-nomRespACC").value = params.nomRespACC || "";
       document.getElementById("param-prenomRespACC").value = params.prenomRespACC || "";
