@@ -22,8 +22,9 @@ const CACHE_NAME = "respacc-cache-v2.2";
 const NETWORK_TIMEOUT_MS = 3000;
 
 // Utiliser une stratégie Network First pour les pages HTML (index.html) :
-// au lieu de servir le cache en priorité, sw.js tente d'abord fetch(e.request) sur le réseau, met le cache à jour avec la réponse reçue,
-// et ne se rabat sur le cache que si le réseau est indisponible (hors ligne).
+// au lieu de servir le cache en priorité, sw.js tente d'abord fetch(e.request) sur le réseau,
+// met le cache à jour avec la réponse reçue, et ne se rabat sur le cache que si 
+// le réseau est indisponible (hors ligne).
 // Ainsi, chaque déploiement sur GitHub Pages est récupéré automatiquement sans avoir à renommer le cache à chaque petit correctif.
 // Garder le bouton Réinitialiser l'app seule comme filet de sécurité : si un poste ou un profil reste bloqué sur une ancienne version,
 // ce bouton purge les caches et désenregistre le Service Worker sans toucher aux données d'IndexedDB
