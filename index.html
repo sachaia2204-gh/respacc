@@ -11,60 +11,51 @@
     Elle aide en retour à la mise à jour manuelle de "SuiviDA", ou de la base Emma-connect (liste réelle des accompagnés)
 
     Caractéristiques techniques :
-      L'application "respACC" est une web-app / PWA standard (HTML, CSS/Tailwind, JavaScript, IndexedDB et Service Worker)
-      Elle est hébergée sur GitHub Pages (lien sécurisé, plateforme d'hébergement statique)
-      Elle est donc compatible avec tout appareil récent disposant d'un navigateur moderne (iPhone, smartphones Android, Mac et PC Windows)
-      Elle fonctionne hors-connexion (une fois chargée depuis son adresse https://)
-      Pour des raisons de confidentialité et de disponibilité hors-ligne, les données sont stockées uniquement en local sur l'appareil.
-      Elles sont échangeables entre appareils par sauvegarde/restauration (fichier JSON), à des fins de synchronisation manuelle.
-      Les données "métier" (accompagnateurs & accompagnés, disponibilités) sont importées à partir de fichiers (CSV) issus de l'export du fichier "Suivi DA".
-      Nota : "Suivi DA" est le fichier web-Excel (SharePoint) partagé entre les responsables accompagnements d'une même Province.
-      Les données mises à jour dans respACC sont exportables (Point Accompagnateurs, Export Disponibilités) au format CSV, pour aider à la mise à jour manuelle de "Suivi DA" ou de la base Emma-Connect.
+      - L'application "respACC" est une web-app / PWA standard (HTML, CSS/Tailwind, JavaScript, IndexedDB et Service Worker)
+      - Elle est hébergée sur GitHub Pages (lien sécurisé, plateforme d'hébergement statique)
+      - Elle est donc compatible avec tout appareil récent disposant d'un navigateur moderne (iPhone, smartphones Android, Mac et PC Windows)
+      - Elle fonctionne hors-connexion (une fois chargée depuis son adresse https://)
+      - Pour des raisons de confidentialité et de disponibilité hors-ligne, les données sont stockées uniquement en local sur l'appareil.
+      - Elles sont échangeables entre appareils par sauvegarde/restauration (fichier JSON), à des fins de synchronisation manuelle.
+      - Les données "métier" (accompagnateurs & accompagnés, disponibilités) sont importées à partir de fichiers (CSV) issus de l'export du fichier "Suivi DA".
+      - Nota : "Suivi DA" est le fichier web-Excel (SharePoint) partagé entre les responsables accompagnements d'une même Province.
+      - Les données mises à jour dans respACC sont exportables (Point Accompagnateurs, Export Disponibilités) au format CSV, pour aider à la mise à jour manuelle de "Suivi DA" ou de la base Emma-Connect.
 
     Fonctionnalités principales :
-      "Synchronisation" avec le fichier partagé "Suivi DA" (SharePoint) par export : SharePoint->CSV->respACC et respACC->CSV->SharePoint (mis à jour manuelle): accompagnateurs et disponibilités
-      Liste des accompagnateurs et de leurs accompagnés, identique à l'extraction Emma-connect (SuiviDA)
-      Point Accompagnateurs avec objectif de suivi annuel
-      Gestion des disponibilités actuelles et futures (importé de SuiviDA et exporté en CSV pour mise à jour manuelle dans SuiviDA)
-      Gestion de la liste réelle des accompagnés (durée d'accompagnement et alerte si > dureeMaxACC (réglable, par défaut à 6 ans), état (en cours/arrêté/Retrait provisoire ou définitif) confirmés/à confirmer)
-      Export du "Point Accompagné" à destination du DA (liste réelle et états à confirmer/confirmés)
-      Fonction d'administration (sauvegarde/restauration de la base de données locale, import/export, réinitialisations, journal d'administration)
+      - "Synchronisation" avec le fichier partagé "Suivi DA" (SharePoint) par export : SharePoint->CSV->respACC et respACC->CSV->SharePoint (mis à jour manuelle): accompagnateurs et disponibilités
+      - Liste des accompagnateurs et de leurs accompagnés, identique à l'extraction Emma-connect (SuiviDA)
+      - Point Accompagnateurs avec objectif de suivi annuel
+      - Gestion des disponibilités actuelles et futures (importé de SuiviDA et exporté en CSV pour mise à jour manuelle dans SuiviDA)
+      - Gestion de la liste réelle des accompagnés (durée d'accompagnement et alerte si > dureeMaxACC (réglable, par défaut à 6 ans), état (en cours/arrêté/Retrait provisoire ou définitif) confirmés/à confirmer)
+      - Export du "Point Accompagné" à destination du DA (liste réelle et états à confirmer/confirmés)
+      - Fonction d'administration (sauvegarde/restauration de la base de données locale, import/export, réinitialisations, journal d'administration)
 
     Version 1 à 2 (26/11/2026)
-      Gestion des accompagnateurs, points annuels, disponibilités et accompagnés.
-      Gestion du statut "Retrait provisoire" (pour les accompagnés)
-      Garde-fous d'import
+      - Gestion des accompagnateurs, points annuels, disponibilités et accompagnés.
+      - Gestion du statut "Retrait provisoire" (pour les accompagnés)
+      - Garde-fous d'import
 
     Version 2.1 (08/12/2026)
-      Ajout d'une fonctionnalité d'Administration : "Réinitialiser l'app seule" (reinitialiserAppSeule)
-      Correctifs : 
-        - suppression du champ "disponibilites" du JSON (donnée dérivée) et du titre de la zone "Disponibilités"
+      - Ajout d'une fonctionnalité d'Administration : "Réinitialiser l'app seule" (reinitialiserAppSeule)
+      - Correctifs : suppression du champ "disponibilites" du JSON (donnée dérivée) et du titre de la zone "Disponibilités"
 
     Version 2.2 (11/12/2026)
-      Ajout d'un champ "Observations accompagnés" (obsAccompagnés) dans la zone "Disponibilités"
-        - ce champ inclus dans exportDisponibilitesCSV (pour information), mais n'est pas importé (prepareImportDisponibilites/confirmMergeDisponibilites)
-      Ajout Liseré rouge sombre sur les champs confidentiels du Point annuel
-      Ajout de colonnes dans l'export Point Accompagnés :
-        - Pour l'accompagnateur : étatAccompagnateur (actif/inactif), cheminementCO
-        - Pour l'accompagné : étatConfirmé (confirmé/à confirmer). "A confirmer" signifie que l'étatACC récolté sur le terrain demande à être confirmé dans Emma-connect.
-        - Ajout de 2 zones en consultation seule (HTML riche) alimentées par le rapport de pré-fusion : 
-            * "Historique activité" : en bas de la zone Identité & coordonnées (#acc-identite)
-            * "Historique accompagnés" : en bas dans la zone Disponibilités, non inclus dans exportDisponibilitesCSV()
-            * Le "Nbre total d'accompagnés" est enregistré dans l'historique, pour donner une indication sur les possibilités de l'accompagnateur
-      Ajout d'un "Journal d'administration" (HTML riche, consultation seule, replié par défaut) :
-        - traçant imports, exports, sauvegardes, restaurations, réinitialisations et modifications de paramètres
-        - le journal est conservé par défaut lors d'une réinitialisation totale
-        - toutefois une purge optionnelle est prévue dans le code, commentée aujourd'hui [TAG: OPTION_PURGE_JOURNAL_ADMIN]
-      Correctifs :
-        - compteur d'anomalie de fragments parsés
-        - adoption de la stratégie Network First (voir sw.js V2.2)
-
+      - Ajout du champ "Observations accompagnés" (obsAccompagnés) dans "Disponibilités" (inclus dans exportDisponibilitesCSV, non importé).
+      - Ajout d'un liseré rouge sombre sur les champs confidentiels du Point annuel.
+      - Ajout de colonnes dans l'export Point Accompagnés : étatAccompagnateur (actif/inactif), cheminementCO, et étatConfirmé (confirmé / à confirmer) ["A confirmer" signifie que l'étatACC récolté sur le terrain demande à être confirmé dans Emma-connect]
+      - Ajout des zones en consultation seule (HTML riche) issues du rapport de pré-fusion : "Historique activité" (#acc-identite) et "Historique accompagnés" (Disponibilités, avec "Nbre total d'accompagnés").
+      - Ajout du "Journal d'administration" (HTML riche, consultation seule) avec option de purge [TAG: OPTION_PURGE_JOURNAL_ADMIN].
+      - Correctifs : compteur d'anomalie de fragments parsés ; stratégie Network First (sw.js V2.2).
+   
     Version 2.3 (15/12/2026)
-      Ajout d'une asterisque noir pour marquer tous les champs obligatoires, et mention explicite des champs confidentiels (rouge sombre)
-      Ajout d'un contrôle des champs obligatoires à l'enregistrement des paramètres
-      Rappel de configuration nécessaire des Paramètres après réinitialisation totale et restauration de la base
-      Affichage de la version du JSON à côté de la version de sauvegarde
-     
+      - Marquage des champs obligatoires par un astérisque noir (*) et mention explicite des champs confidentiels.
+      - Contrôle des champs obligatoires à l'enregistrement des paramètres et rappel de configuration après réinitialisation totale ou restauration.
+      - Affichage et traçabilité de la version de la sauvegarde / du JSON lors de la restauration et dans l'écran Administration.
+      - Refonte du rapport de pré-fusion des accompagnateurs :
+          * compteurs détaillés en tête de rapport pour les accompagnateurs (👤) et les accompagnés (👥) ;
+          * anomalies affichées en tête, suivies d'une liste unique indentée regroupant les fiches modifiées par accompagnateur (puce pleine) et sous-liste des accompagnés (puce creuse) ;
+          * pastille orange (🟠) uniformisée pour le retrait provisoire d'un accompagnateur (rapport et historique d'activité).
+      - Sécurisation HTML (escapeHTML) appliquée au parsing du champ "Accompagné" en conservant les parenthèses de durée.
         
 ====================================================================== -->
 
@@ -942,92 +933,101 @@
         });
       };
 
-  while ((match = regex.exec(rawStr)) !== null) {
-    matchedAny = true;
+      while ((match = regex.exec(rawStr)) !== null) {
+        matchedAny = true;
 
-        // Vérifie s'il y a du texte non formaté entre les blocs
-    const intervening = rawStr.substring(lastIndex, match.index).trim();
-    if (intervening.length > 0) {
-      pushFormatError(intervening, "", 0, 1);
-    }
-    lastIndex = regex.lastIndex;
-
-    const block = match[1].trim();
-    const duree = parseInt(match[2], 10);
-    const suffixeEtat = (match[3] || "").trim();
-
-        // ➔ État : 1 = En cours, 2 = Retrait provisoire, 3 = Retrait définitif (RETRAIT), 0 = Arrêté
-    let etatInitial = 1;
-    if (suffixeEtat === "Retrait provisoire") {
-      etatInitial = 2;
-    } else if (suffixeEtat === "RETRAIT") {
-      etatInitial = 3;
-    }
-
-    const tokens = block.split(/\s+/);
-    let tokensNom = [];
-    let tokensPrenom = [];
-    let foundPrenom = false;
-    let inParenthesis = false;
-    let blockHasError = false;
-
-        // Vérifie si le premier token commence par une minuscule
-    if (tokens.length > 0) {
-      const firstToken = tokens[0];
-      const firstHasLowercase = /[a-zàâäéèêëîïôöùûüç]/.test(firstToken);
-      if (firstHasLowercase && !firstToken.startsWith("(")) {
-        blockHasError = true;
-      }
-    }
-
-    for (let i = 0; i < tokens.length; i++) {
-      const token = tokens[i];
-      const hasLowercase = /[a-zàâäéèêëîïôöùûüç]/.test(token);
-
-      if (!foundPrenom) {
-        if (!hasLowercase || token.startsWith("(") || token.endsWith(")") || inParenthesis) {
-          tokensNom.push(token);
-          if (token.includes("(") && !token.includes(")")) inParenthesis = true;
-          else if (token.includes(")") && !token.includes("(")) inParenthesis = false;
-        } else {
-          foundPrenom = true;
-          tokensPrenom.push(token);
+            // Vérifie s'il y a du texte non formaté entre les blocs
+        const intervening = rawStr.substring(lastIndex, match.index).trim();
+        if (intervening.length > 0) {
+          pushFormatError(intervening, "", 0, 1);
         }
-      } else {
-        tokensPrenom.push(token);
+        lastIndex = regex.lastIndex;
+
+        const block = match[1].trim();
+        const duree = parseInt(match[2], 10);
+        const suffixeEtat = (match[3] || "").trim();
+
+            // ➔ État : 1 = En cours, 2 = Retrait provisoire, 3 = Retrait définitif (RETRAIT), 0 = Arrêté
+        let etatInitial = 1;
+        if (suffixeEtat === "Retrait provisoire") {
+          etatInitial = 2;
+        } else if (suffixeEtat === "RETRAIT") {
+          etatInitial = 3;
+        }
+
+        const tokens = block.split(/\s+/);
+        let tokensNom = [];
+        let tokensPrenom = [];
+        let foundPrenom = false;
+        let inParenthesis = false;
+        let blockHasError = false;
+
+            // Vérifie si le premier token commence par une minuscule
+        if (tokens.length > 0) {
+          const firstToken = tokens[0];
+          const firstHasLowercase = /[a-zàâäéèêëîïôöùûüç]/.test(firstToken);
+          if (firstHasLowercase && !firstToken.startsWith("(")) {
+            blockHasError = true;
+          }
+        }
+
+        for (let i = 0; i < tokens.length; i++) {
+          const token = tokens[i];
+          const hasLowercase = /[a-zàâäéèêëîïôöùûüç]/.test(token);
+
+          if (!foundPrenom) {
+            if (!hasLowercase || token.startsWith("(") || token.endsWith(")") || inParenthesis) {
+              tokensNom.push(token);
+              if (token.includes("(") && !token.includes(")")) inParenthesis = true;
+              else if (token.includes(")") && !token.includes("(")) inParenthesis = false;
+            } else {
+              foundPrenom = true;
+              tokensPrenom.push(token);
+            }
+          } else {
+            tokensPrenom.push(token);
+          }
+        }
+
+        if (tokensPrenom.length === 0 && tokensNom.length > 1) {
+          tokensPrenom.push(tokensNom.pop());
+        }
+
+        if (blockHasError) {
+          pushFormatError(block, "", duree, etatInitial);
+        } else {
+          results.push({
+            nomAccompagné: tokensNom.join(" "),
+            prénomAccompagné: tokensPrenom.join(" "),
+            duréeACC: duree,
+            duréeMax: duree > dureeMaxLimit ? 1 : 0,
+            étatACC: etatInitial
+          });
+        }
       }
-    }
 
-    if (tokensPrenom.length === 0 && tokensNom.length > 1) {
-      tokensPrenom.push(tokensNom.pop());
-    }
+          // S'il n'y a eu AUCUN match valide du tout (ex: que du texte brut sans parenthèses/durées)
+      if (!matchedAny) {
+        pushFormatError(rawStr.trim(), "", 0, 1);
+      } else {
+            // Vérifie s'il reste du texte non formaté à la fin (trailing)
+        const trailing = rawStr.substring(lastIndex).trim();
+        if (trailing.length > 0) {
+          pushFormatError(trailing, "", 0, 1);
+        }
+      }
 
-    if (blockHasError) {
-      pushFormatError(block, "", duree, etatInitial);
-    } else {
-      results.push({
-        nomAccompagné: tokensNom.join(" "),
-        prénomAccompagné: tokensPrenom.join(" "),
-        duréeACC: duree,
-        duréeMax: duree > dureeMaxLimit ? 1 : 0,
-        étatACC: etatInitial
-      });
+      return { results, hasParsingError };
     }
-  }
-
-      // S'il n'y a eu AUCUN match valide du tout (ex: que du texte brut sans parenthèses/durées)
-  if (!matchedAny) {
-    pushFormatError(rawStr.trim(), "", 0, 1);
-  } else {
-        // Vérifie s'il reste du texte non formaté à la fin (trailing)
-    const trailing = rawStr.substring(lastIndex).trim();
-    if (trailing.length > 0) {
-      pushFormatError(trailing, "", 0, 1);
-    }
-  }
-
-  return { results, hasParsingError };
-}
+    // conserve les parenthèses et tout le texte, neutralise uniquement les caractères HTML
+    function escapeHTML(str) {
+            return String(str ?? "")
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")
+              .replace(/"/g, "&quot;")
+              .replace(/'/g, "&#39;");
+          }
 
     // Parseur CSV générique (gère les séparateurs ; ou , et les guillemets)
     function parseCSV(text) {
@@ -1146,7 +1146,7 @@
       * et passage en inactif pour Retrait provisoire.
       * - double confirmation lorsque l'on tente d'importer des données d'accompagnateurs plus anciennes ou égales à celles déjà en mémoire
       **/
-      function prepareImportAccompagnateurs() {
+    function prepareImportAccompagnateurs() {
         const fileInput = document.getElementById("file-csv-acc");
         const bddDate = document.getElementById("inp-import-bdd-date").value;
 
@@ -1178,13 +1178,23 @@
           const existingMap = new Map(allAccompagnateurs.map(a => [a.indexAccompagnateur, a]));
           const seenIndexes = new Set();
           const mergedList = [];
-          const reportItems = [];
           const anomalyItems = [];
-          const warningItems = [];
-          let newAccCount = 0;
-          let resumedAccCount = 0;
+          const modifiedEntries = []; // { accLabel, accHeaderHtml, childItemsHtml }
+
+          // Compteurs en tête de rapport
+          let accNouveauCount = 0;
+          let accArretCount = 0;
+          let accRetraitProvCount = 0;
+          let accRepriseCount = 0;
+
+          let childNouveauCount = 0;
+          let childArretTraiteCount = 0;
+          let childArretNonTraiteCount = 0;
+          let childRetraitProvCount = 0;
+          let childRepriseCount = 0;
+          let childRetraitDefCount = 0;
+
           let anomalyCount = 0;
-          let warningCount = 0;
 
           const isChildFormatError = (c) =>
             Boolean(c && c.erreurFormat) || String((c && c.prénomAccompagné) || "").includes("erreur format");
@@ -1192,6 +1202,30 @@
           // NOTE POUR ÉVOLUTION FUTURE (Changement de nom marital) :
           // On pourra croiser existing.FCID === row["FC ID"] si l'indexAccompagnateur n'est pas trouvé
           // afin de récupérer l'historique d'une accompagnatrice ayant changé de nom.
+
+          const formatChildName = (c) => {
+            const nomSafe = escapeHTML(c.nomAccompagné || "");
+            const prenomRaw = String(c.prénomAccompagné || "").replace(/<[^>]*>/g, "").trim();
+            const prenomSafe = escapeHTML(prenomRaw);
+            return `${nomSafe}${prenomSafe ? " " + prenomSafe : ""}`.trim();
+          };
+
+          const addModifiedEntry = (accLabel, accHeaderHtml, childLines = []) => {
+            let entry = modifiedEntries.find(item => item.accLabel === accLabel);
+            if (!entry) {
+              entry = {
+                accLabel,
+                accHeaderHtml: accHeaderHtml || `<strong>${escapeHTML(accLabel)}</strong>`,
+                childItemsHtml: []
+              };
+              modifiedEntries.push(entry);
+            } else if (accHeaderHtml && entry.accHeaderHtml === `<strong>${escapeHTML(accLabel)}</strong>`) {
+              entry.accHeaderHtml = accHeaderHtml;
+            }
+            if (childLines.length > 0) {
+              entry.childItemsHtml.push(...childLines);
+            }
+          };
 
           rows.forEach(row => {
             const nom = (row["Nom"] || "").trim();
@@ -1205,74 +1239,76 @@
             const rawAccompagnes = row["Accompagné"] || "";
             const declaredNbr = parseInt(row["Nbr"] || "0", 10);
 
+            const accSafe = escapeHTML(indexAcc);
+            const nomPrenomSafe = escapeHTML(`${nom} ${prenom}`.trim() || indexAcc);
             const histActiviteEvents = [];
             const histAccompagnesEvents = [];
+
+            let accHasChange = false;
+            let accHeaderHtml = `<strong>${accSafe}</strong>`;
+            const childLinesForAcc = [];
 
             // 1. Parsing avec extraction granulaire (valides + erreurs isolées)
             const parseResult = parseAccompagnesString(rawAccompagnes, params.dureeMaxACC);
             const parsedAccompagnes = parseResult.results;
 
-            // Correctif compteur fragments incorrects
+            // 2. Anomalies détectées (affichées en tête)
             const formatErrorsCount = parsedAccompagnes.filter(isChildFormatError).length;
-
             if (rawAccompagnes.trim() !== "" && parseResult.hasParsingError) {
-              anomalyItems.push(`❌ <strong>Anomalie de format "Accompagné"</strong> pour ${nom} ${prenom} : ${formatErrorsCount} fragment(s) incorrect(s) détecté(s) ("${rawAccompagnes}"). Les éléments valides ont été extraits.`);
+              anomalyItems.push(
+                `${accSafe} : ❌ <strong>Anomalie (format)</strong> / ${formatErrorsCount} fragment(s) incorrect(s) ("${escapeHTML(rawAccompagnes)}").`
+              );
               anomalyCount += formatErrorsCount;
-              histAccompagnesEvents.push(`<strong>❌ Anomalie de format :</strong> ${formatErrorsCount} fragment(s) incorrect(s) détecté(s) ("${rawAccompagnes}")`);
+              histAccompagnesEvents.push(`<strong>❌ Anomalie de format :</strong> ${formatErrorsCount} fragment(s) incorrect(s) détecté(s) ("${escapeHTML(rawAccompagnes)}")`);
             }
 
-            // 2. Anomalie sur le champ Nbr
             if (rawAccompagnes.trim() !== "" && declaredNbr !== parsedAccompagnes.length) {
-              anomalyItems.push(`⚠️ <strong>Anomalie Nbr</strong> pour ${nom} ${prenom} : Nbr déclaré (${declaredNbr}) diffère du nombre total détecté (${parsedAccompagnes.length}).`);
+              anomalyItems.push(
+                `${accSafe} : ⚠️ <strong>Anomalie Nbr</strong> / (${declaredNbr}) déclarés mais ${parsedAccompagnes.length} fragments détectés.`
+              );
               anomalyCount++;
               histAccompagnesEvents.push(`<strong>⚠️ Anomalie Nbre d’accompagnés :</strong> Nbr déclaré (${declaredNbr}) diffère du nombre total détecté (${parsedAccompagnes.length}).`);
             }
 
-            // 3. Gestion du Retrait provisoire Accompagnateur
+            // 3. Statut Accompagnateur (Retrait provisoire -> pastille 🟠)
             const cheminement = row["Cheminement Cté"] || "";
             const isRetraitProvisoire = cheminement === "Retrait provisoire";
             const statutInitial = isRetraitProvisoire ? 0 : 1;
             const wasAlreadyRetrait = existing && existing.cheminementCO === "Retrait provisoire";
 
             if (isRetraitProvisoire && !wasAlreadyRetrait) {
-              warningItems.push(`⚠️ <strong>Retrait provisoire (Accompagnateur) :</strong> ${nom} ${prenom} (passé inactif).`);
-              warningCount++;
-              histActiviteEvents.push(`⚠️ Retrait provisoire (inactif), le ${dateImportFr}`);
+              accRetraitProvCount++;
+              accHasChange = true;
+              accHeaderHtml = `${accSafe} : 🟠 <strong>Retrait provisoire</strong> 👤 (passé inactif)`;
+              histActiviteEvents.push(`🟠 Retrait provisoire (inactif), le ${dateImportFr}`);
             }
-
-            // Avertissements sur les retraits provisoires (2) et définitifs (3) détectés à l'import
-            parsedAccompagnes.forEach(child => {
-              const oldChild = existing
-                ? (existing.listeAccompagnés || []).find(
-                    c => `${c.nomAccompagné}|${c.prénomAccompagné}` === `${child.nomAccompagné}|${child.prénomAccompagné}`
-                  )
-                : null;
-
-              if (child.étatACC === 2) {
-                if (!oldChild || oldChild.étatACC !== 2) {
-                  warningItems.push(`🟠 <strong>Retrait provisoire (Accompagné) :</strong> ${child.nomAccompagné} ${child.prénomAccompagné} pour ${nom} ${prenom}.`);
-                  warningCount++;
-                  histAccompagnesEvents.push(`<strong>🟠 Retrait provisoire :</strong> ${child.nomAccompagné} ${child.prénomAccompagné}`.trim());
-                }
-              } else if (child.étatACC === 3) {
-                if (!oldChild || oldChild.étatACC !== 3) {
-                  warningItems.push(`⚫ <strong>Retrait définitif (Accompagné) :</strong> ${child.nomAccompagné} ${child.prénomAccompagné} pour ${nom} ${prenom}.`);
-                  warningCount++;
-                  histAccompagnesEvents.push(`<strong>⚫ Retrait définitif :</strong> ${child.nomAccompagné} ${child.prénomAccompagné}`.trim());
-                }
-              }
-            });
 
             if (!existing) {
               // Nouvel accompagnateur
-              reportItems.push(`🟢 <strong>Nouvel accompagnateur :</strong> ${nom} ${prenom} (FCID: ${fcid || "N/A"})${isRetraitProvisoire ? " - <span class='text-red-600 font-bold'>inactif (Retrait provisoire)</span>" : ""}`);
-              newAccCount++;
+              accNouveauCount++;
+              accHasChange = true;
+              const fcidText = fcid ? ` (FCID: ${escapeHTML(fcid)})` : "";
+              accHeaderHtml = isRetraitProvisoire
+                ? `${accSafe} : 🟠 <strong>Retrait provisoire</strong> 👤${fcidText} (nouveau, inactif)`
+                : `${accSafe} : 🟢 <strong>Nouveau</strong> 👤${fcidText}`;
+
               histActiviteEvents.unshift(`🟢 Nouvel accompagnateur (FCID: ${fcid || "N/A"}), le ${dateImportFr}`);
 
-              // Historisation des accompagnés initiaux lors de la création
               parsedAccompagnes.forEach(newChild => {
                 if (!isChildFormatError(newChild)) {
-                  histAccompagnesEvents.push(`<strong>➕ Nouvel accompagné :</strong> ${newChild.nomAccompagné} ${newChild.prénomAccompagné}`.trim());
+                  const childLabel = formatChildName(newChild);
+                  childNouveauCount++;
+                  histAccompagnesEvents.push(`<strong>➕ Nouvel accompagné :</strong> ${childLabel}`);
+                  childLinesForAcc.push(`${childLabel} : ➕ <strong>Nouveau</strong> 👥`);
+                  if (newChild.étatACC === 2) {
+                    childRetraitProvCount++;
+                    histAccompagnesEvents.push(`<strong>🟠 Retrait provisoire :</strong> ${childLabel}`);
+                    childLinesForAcc.push(`${childLabel} : 🟠 <strong>Retrait provisoire</strong> 👥`);
+                  } else if (newChild.étatACC === 3) {
+                    childRetraitDefCount++;
+                    histAccompagnesEvents.push(`<strong>⚫ Retrait définitif :</strong> ${childLabel}`);
+                    childLinesForAcc.push(`${childLabel} : ⚫ <strong>Retrait définitif</strong> 👥`);
+                  }
                 }
               });
 
@@ -1318,9 +1354,10 @@
             } else {
               // Reprise d'activité uniquement si l'accompagnateur était inactif (0) ET redevient actif (!isRetraitProvisoire)
               if (existing.étatAccompagnateur === 0 && !isRetraitProvisoire) {
-                reportItems.push(`🟢 <strong>Nouvel accompagnateur (reprise d’activité) :</strong> ${nom} ${prenom}`);
-                newAccCount++;
-                resumedAccCount++;
+                accNouveauCount++;
+                accRepriseCount++;
+                accHasChange = true;
+                accHeaderHtml = `${accSafe} : 🟢 <strong>Reprise</strong> 👤 (reprise d'activité)`;
                 histActiviteEvents.push(`🟢 Reprise d’activité, le ${dateImportFr}`);
               }
             // Accompagnateur existant : Fusion avec règles métier
@@ -1339,38 +1376,59 @@
                 const key = `${newChild.nomAccompagné}|${newChild.prénomAccompagné}`;
                 newAccKeys.add(key);
                 const oldChild = oldAccMap.get(key);
+                const childLabel = formatChildName(newChild);
 
               // Nouvel accompagné dans le parsing
                 if (!oldChild) {
-                  reportItems.push(`➕ <strong>Nouvel accompagné</strong> pour ${nom} ${prenom} : ${newChild.nomAccompagné} ${newChild.prénomAccompagné}`);
+                  childNouveauCount++;
+                  accHasChange = true;
                   if (!isChildFormatError(newChild)) {
-                    histAccompagnesEvents.push(`<strong>➕ Nouvel accompagné :</strong> ${newChild.nomAccompagné} ${newChild.prénomAccompagné}`.trim());
+                    histAccompagnesEvents.push(`<strong>➕ Nouvel accompagné :</strong> ${childLabel}`);
                   }
+                  childLinesForAcc.push(`${childLabel} : ➕ <strong>Nouveau</strong> 👥`);
                   return { ...newChild, etatConfirme: true };
                 }
 
               // Suffixe explicite "RETRAIT" (3) : s'impose et est confirmé par l'import
                 if (newChild.étatACC === 3) {
+                  if (oldChild.étatACC !== 3) {
+                    childRetraitDefCount++;
+                    accHasChange = true;
+                    histAccompagnesEvents.push(`<strong>⚫ Retrait définitif :</strong> ${childLabel}`);
+                    childLinesForAcc.push(`${childLabel} : ⚫ <strong>Retrait définitif</strong> 👥`);
+                  }
                   return { ...newChild, etatConfirme: true };
                 }
 
               // Suffixe explicite "Retrait provisoire" (2) : s'impose et est confirmé par l'import
                 if (newChild.étatACC === 2) {
+                  if (oldChild.étatACC !== 2) {
+                    childRetraitProvCount++;
+                    accHasChange = true;
+                    histAccompagnesEvents.push(`<strong>🟠 Retrait provisoire :</strong> ${childLabel}`);
+                    childLinesForAcc.push(`${childLabel} : 🟠 <strong>Retrait provisoire</strong> 👥`);
+                  }
                   return { ...newChild, etatConfirme: true };
                 }
 
-              // Ici newChild.étatACC === 1 (sans suffixe à l'import) :
-              // - Fin de retrait provisoire (2) confirmé par un import précédent : le retour à 1 s'impose
+                // newChild.étatACC === 1 : Fin de retrait provisoire confirmé
                 const wasConfirmedRP = oldChild.étatACC === 2 &&
                   (oldChild.etatConfirme === true || oldChild.retraitProvisoireConfirme === true);
                 if (wasConfirmedRP) {
-                  reportItems.push(`🟢 <strong>Reprise d’accompagnement (fin de retrait provisoire)</strong> pour ${nom} ${prenom} : ${newChild.nomAccompagné} ${newChild.prénomAccompagné}`);
-                  histAccompagnesEvents.push(`<strong>🟢 Reprise d’accompagnement :</strong> ${newChild.nomAccompagné} ${newChild.prénomAccompagné}`.trim());
+                  childRepriseCount++;
+                  accHasChange = true;
+                  histAccompagnesEvents.push(`<strong>🟢 Reprise d’accompagnement :</strong> ${childLabel}`);
+                  childLinesForAcc.push(`${childLabel} : 🟢 <strong>Reprise</strong> 👥 (fin de retrait provisoire)`);
                   return { ...newChild, étatACC: 1, etatConfirme: true };
                 }
 
-              // - Sinon, l'état 1 à l'import ne s'impose pas aux états locaux 2, 3 ou 0 non confirmés
+                // État local 2, 3 ou 0 non confirmé face à l'état 1 de l'import
                 if (oldChild.étatACC === 2 || oldChild.étatACC === 3 || oldChild.étatACC === 0) {
+                  if (oldChild.étatACC === 0) {
+                    childArretNonTraiteCount++;
+                    accHasChange = true;
+                    childLinesForAcc.push(`${childLabel} : ⚠️ <strong>Arrêt</strong> 👥 (non traité dans Emma-connect)`);
+                  }
                   return {
                     ...newChild,
                     étatACC: oldChild.étatACC,
@@ -1381,18 +1439,18 @@
                 return { ...newChild, etatConfirme: true };
               });
 
-              // 2. Accompagnés existants absents du parsing (confirmés arrêtés dans Emma-connect)
+              // 2. Accompagnés existants absents du parsing
               (existing.listeAccompagnés || []).forEach(oldChild => {
                 const key = `${oldChild.nomAccompagné}|${oldChild.prénomAccompagné}`;
                 if (!newAccKeys.has(key)) {
-                  reportItems.push(`➖ <strong>Arrêt accompagné (traité dans Emma-connect)</strong> pour ${nom} ${prenom} : ${oldChild.nomAccompagné} ${oldChild.prénomAccompagné}`);
-                  histAccompagnesEvents.push(`<strong>➖ Arrêt accompagné :</strong> ${oldChild.nomAccompagné} ${oldChild.prénomAccompagné}`.trim());
-                } else if (oldChild.étatACC === 0) {
-                  reportItems.push(`⚠️ <strong>Arrêt accompagné (non traité dans Emma-connect)</strong> pour ${nom} ${prenom} : ${oldChild.nomAccompagné} ${oldChild.prénomAccompagné}`);
+                  const childLabel = formatChildName(oldChild);
+                  childArretTraiteCount++;
+                  accHasChange = true;
+                  histAccompagnesEvents.push(`<strong>➖ Arrêt accompagné :</strong> ${childLabel}`);
+                  childLinesForAcc.push(`${childLabel} : ➖ <strong>Arrêt</strong> 👥 (traité dans Emma-connect)`);
                 }
               });
 
-              // Ajout du total confirmé uniquement s'il y a eu au moins un événement
               if (histAccompagnesEvents.length > 0) {
                 histAccompagnesEvents.push(`<strong>Nbre total d’accompagnés (${dateImportFr}) :</strong> ${finalAccompagnes.length}`);
               }
@@ -1424,15 +1482,25 @@
                 étatAccompagnateur: isRetraitProvisoire ? 0 : 1
               });
             }
+
+            if (accHasChange) {
+              addModifiedEntry(nomPrenomSafe, accHeaderHtml, childLinesForAcc);
+            }
           });
 
           // Accompagnateurs disparus du CSV -> Passent à étatAccompagnateur = 0 (Inactif)
           allAccompagnateurs.forEach(existing => {
             if (!seenIndexes.has(existing.indexAccompagnateur)) {
               let updatedHistActivite = existing.historiqueActivite || "";
+              const accLabelSafe = escapeHTML(existing.indexAccompagnateur);
               if (existing.étatAccompagnateur !== 0) {
-                reportItems.push(`⚠️ <strong>Arrêt accompagnateur (passé inactif) :</strong> ${existing.nom} ${existing.prénom}`);
-                updatedHistActivite = appendHistoryBlock(updatedHistActivite, [`⚠️ Arrêt accompagnateur (inactif), le ${dateImportFr}`]);
+                accArretCount++;
+                updatedHistActivite = appendHistoryBlock(updatedHistActivite, [`🛑 Arrêt accompagnateur (inactif), le ${dateImportFr}`]);
+                addModifiedEntry(
+                  accLabelSafe,
+                  `${accLabelSafe} : 🛑 <strong>Arrêt</strong> 👤 (passé inactif)`,
+                  []
+                );
               }
               mergedList.push({
                 ...existing,
@@ -1447,27 +1515,59 @@
 
           // Construction du rapport
           const reportDiv = document.getElementById("pre-merge-content");
-          const resumedSuffix = resumedAccCount > 0
-            ? ` <span class="text-slate-500 font-normal">(dont ${resumedAccCount} reprise${resumedAccCount > 1 ? "s" : ""} d’activité)</span>`
+          const repriseSuffix = accRepriseCount > 0
+            ? ` <span class="text-slate-500 font-normal">(dont ${accRepriseCount} reprise${accRepriseCount > 1 ? "s" : ""} d’activité)</span>`
             : "";
 
           let htmlContent = `
-            <div class="mb-3 space-y-1 font-bold text-slate-700 pb-2 border-b border-amber-200">
-              <p>🟢 Nouveaux accompagnateurs : <span class="text-indigo-600">${newAccCount}</span>${resumedSuffix}</p>
-              <p>🟠 Nombre d'avertissements : <span class="text-amber-600">${warningCount}</span></p>
-              <p>⚠️ Nombre d'anomalies : <span class="text-red-600">${anomalyCount}</span></p>
+            <div class="mb-3 space-y-2 pb-3 border-b border-amber-200 text-slate-800">
+              <div class="space-y-1">
+                <p class="font-bold">Accompagnateurs :</p>
+                <p>🟢 <strong>Nouveau</strong> 👤 : ${accNouveauCount}${repriseSuffix}</p>
+                <p>🛑 <strong>Arrêt</strong> 👤 : ${accArretCount}</p>
+                <p>🟠 <strong>Retrait provisoire</strong> 👤 : ${accRetraitProvCount}</p>
+                <p>🟢 <strong>Reprise</strong> 👤 : ${accRepriseCount}</p>
+              </div>
+              <div class="space-y-1 pt-1">
+                <p class="font-bold">Accompagnés :</p>
+                <p>➕ <strong>Nouveau</strong> 👥 : ${childNouveauCount}</p>
+                <p>➖ <strong>Arrêt</strong> 👥 : ${childArretTraiteCount} (traité dans Emma-connect)</p>
+                <p>⚠️ <strong>Arrêt</strong> 👥 : ${childArretNonTraiteCount} (non traité dans Emma-connect)</p>
+                <p>🟠 <strong>Retrait provisoire</strong> 👥 : ${childRetraitProvCount}</p>
+                <p>🟢 <strong>Reprise</strong> 👥 : ${childRepriseCount}</p>
+                <p>⚫ <strong>Retrait définitif</strong> 👥 : ${childRetraitDefCount}</p>
+              </div>
             </div>
           `;
 
-          if (warningItems.length > 0) {
-            htmlContent += `<div class="mb-2 font-semibold text-amber-800">Avertissements (Retraits provisoires / définitifs) :</div><ul class="space-y-1 pl-2 mb-3 text-amber-900">${warningItems.map(i => `<li>${i}</li>`).join("")}</ul>`;
-          }
           if (anomalyItems.length > 0) {
-            htmlContent += `<div class="mb-2 font-semibold text-red-800">Anomalies détectées :</div><ul class="space-y-1 pl-2 mb-3 text-red-900">${anomalyItems.map(i => `<li>${i}</li>`).join("")}</ul>`;
+            htmlContent += `
+              <div class="mb-3">
+                <p class="font-bold text-slate-800 mb-1">Anomalies détectées : ${anomalyCount}</p>
+                <ul class="list-disc pl-5 space-y-1 text-slate-800">
+                  ${anomalyItems.map(item => `<li>${item}</li>`).join("")}
+                </ul>
+              </div>
+            `;
           }
-          if (reportItems.length > 0) {
-            htmlContent += `<div class="mb-1 font-semibold text-slate-800">Modifications et détails :</div><ul class="space-y-1 pl-2">${reportItems.map(i => `<li>${i}</li>`).join("")}</ul>`;
-          }
+
+          htmlContent += `
+            <div>
+              <p class="font-bold text-slate-800 mb-1">Fiches accompagnateur modifiées : ${modifiedEntries.length}</p>
+              ${
+                modifiedEntries.length > 0
+                  ? `<ul class="list-disc pl-5 space-y-1.5 text-slate-800">
+                      ${modifiedEntries.map(entry => {
+                        const subListHtml = entry.childItemsHtml.length > 0
+                          ? `<ul class="list-[circle] pl-5 mt-1 space-y-0.5">${entry.childItemsHtml.map(sub => `<li>${sub}</li>`).join("")}</ul>`
+                          : "";
+                        return `<li>${entry.accHeaderHtml}${subListHtml}</li>`;
+                      }).join("")}
+                    </ul>`
+                  : `<p class="italic text-slate-500">Aucune modification détectée.</p>`
+              }
+            </div>
+          `;
 
           reportDiv.innerHTML = htmlContent;
           document.getElementById("pre-merge-report").classList.remove("hidden");
