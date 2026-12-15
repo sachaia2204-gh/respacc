@@ -1217,15 +1217,16 @@
           };
 
           const addModifiedEntry = (accLabel, accHeaderHtml, childLines = []) => {
+            const safeLabel = escapeHTML(accLabel);
             let entry = modifiedEntries.find(item => item.accLabel === accLabel);
             if (!entry) {
               entry = {
                 accLabel,
-                accHeaderHtml: accHeaderHtml || `<strong>${escapeHTML(accLabel)}</strong>`,
+                accHeaderHtml: accHeaderHtml || safeLabel,
                 childItemsHtml: []
               };
               modifiedEntries.push(entry);
-            } else if (accHeaderHtml && entry.accHeaderHtml === `<strong>${escapeHTML(accLabel)}</strong>`) {
+            } else if (accHeaderHtml && entry.accHeaderHtml === safeLabel) {
               entry.accHeaderHtml = accHeaderHtml;
             }
             if (childLines.length > 0) {
@@ -1251,7 +1252,7 @@
             const histAccompagnesEvents = [];
 
             let accHasChange = false;
-            let accHeaderHtml = `<strong>${accSafe}</strong>`;
+            let accHeaderHtml = accSafe;
             const childLinesForAcc = [];
 
             // 1. Parsing avec extraction granulaire (valides + erreurs isolées)
@@ -1532,7 +1533,7 @@
                 <p>🟢 <strong>Nouveau</strong> 👤 : ${accNouveauCount}${repriseSuffix}</p>
                 <p>🛑 <strong>Arrêt</strong> 👤 : ${accArretCount}</p>
                 <p>🟠 <strong>Retrait provisoire</strong> 👤 : ${accRetraitProvCount}</p>
-                <p>🟢 <strong>Reprise</strong> 👤 : ${accRepriseCount}</p>
+                <p>🟢 <strong>Reprise</strong> 👤 : ${accRepriseCount}<br></p>
               </div>
               <div class="space-y-1 pt-1">
                 <p class="font-bold">Accompagnés :</p>
@@ -1541,7 +1542,7 @@
                 <p>⚠️ <strong>Arrêt</strong> 👥 : ${childArretNonTraiteCount} (non traité dans Emma-connect)</p>
                 <p>🟠 <strong>Retrait provisoire</strong> 👥 : ${childRetraitProvCount}</p>
                 <p>🟢 <strong>Reprise</strong> 👥 : ${childRepriseCount}</p>
-                <p>⚫ <strong>Retrait définitif</strong> 👥 : ${childRetraitDefCount}</p>
+                <p>⚫ <strong>Retrait définitif</strong> 👥 : ${childRetraitDefCount}<br></p>
               </div>
             </div>
           `;
@@ -1553,6 +1554,7 @@
                 <ul class="list-disc pl-5 space-y-1 text-slate-800">
                   ${anomalyItems.map(item => `<li>${item}</li>`).join("")}
                 </ul>
+                <br>
               </div>
             `;
           }
@@ -1569,8 +1571,8 @@
                           : "";
                         return `<li>${entry.accHeaderHtml}${subListHtml}</li>`;
                       }).join("")}
-                    </ul>`
-                  : `<p class="italic text-slate-500">Aucune modification détectée.</p>`
+                    </ul><br>`
+                  : `<p class="italic text-slate-500">Aucune modification détectée.</p><br>`
               }
             </div>
           `;
