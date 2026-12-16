@@ -1,7 +1,7 @@
 <!-- =====================================================================
   APPLICATION : Suivi respACC - Aide au suivi pour les responsables d'accompagnement
-  VERSION     : 2.3
-  DATE        : 15-12-2026
+  VERSION     : 2.3.1
+  DATE        : 16-12-2026
   (⚠️ Mettre à jour les constantes APP_VERSION et APP_VERSION_DATE !)
   
   DESCRIPTION :
@@ -57,6 +57,9 @@
           * pastille orange (🟠) uniformisée pour le retrait provisoire d'un accompagnateur (rapport et historique d'activité).
       - Sécurisation HTML (escapeHTML) appliquée au parsing du champ "Accompagné" en conservant les parenthèses de durée.
       - Ajout d'un zone repliable aussi pour l'historique accompagnés
+
+      Version 2.3.1 (16/12/2026)
+        - Correctifs : anomalie compteurs Retrait provisoire/définitfs
         
 ====================================================================== -->
 
@@ -639,8 +642,8 @@
      * 1. CONFIGURATION & ÉTAT GLOBAL EN MÉMOIRE
      *************************************************************************/
     const APP_NAME = "respACC";
-    const APP_VERSION = "2.3";
-    const APP_VERSION_DATE = "15-12-2026";
+    const APP_VERSION = "2.3.1";
+    const APP_VERSION_DATE = "16-12-2026";
     const DB_NAME = "RespACC_DB";
     const DB_VERSION = 1;
     let db = null;
@@ -1398,7 +1401,7 @@
 
               // Suffixe explicite "RETRAIT" (3) : s'impose et est confirmé par l'import
                 if (newChild.étatACC === 3) {
-                  if (oldChild.étatACC !== 3) {
+                  if (oldChild.étatACC !== 3 || !oldChild.etatConfirme) {
                     childRetraitDefCount++;
                     accHasChange = true;
                     histAccompagnesEvents.push(`<strong>⚫ Retrait définitif :</strong> ${childLabel}`);
@@ -1409,7 +1412,7 @@
 
               // Suffixe explicite "Retrait provisoire" (2) : s'impose et est confirmé par l'import
                 if (newChild.étatACC === 2) {
-                  if (oldChild.étatACC !== 2) {
+                  if (oldChild.étatACC !== 2 || !oldChild.etatConfirme) {
                     childRetraitProvCount++;
                     accHasChange = true;
                     histAccompagnesEvents.push(`<strong>🟠 Retrait provisoire :</strong> ${childLabel}`);
@@ -1417,7 +1420,6 @@
                   }
                   return { ...newChild, etatConfirme: true };
                 }
-
                 // newChild.étatACC === 1 : Fin de retrait provisoire confirmé
                 const wasConfirmedRP = oldChild.étatACC === 2 &&
                   (oldChild.etatConfirme === true || oldChild.retraitProvisoireConfirme === true);
