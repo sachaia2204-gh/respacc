@@ -59,7 +59,8 @@
       - Ajout d'un zone repliable aussi pour l'historique accompagnés
 
       Version 2.3.1 (16/12/2026)
-        - Correctifs : anomalie compteurs Retrait provisoire/définitfs
+        - Option de sauvegarde proposée avant les imports accompagnateurs/disponibilités
+        - Correctifs : anomalie compteurs Retrait provisoire/définitifs
         
 ====================================================================== -->
 
@@ -1148,6 +1149,19 @@
     /*************************************************************************
      * IMPORT & FUSION CSV
      *************************************************************************/
+
+      async function proposerSauvegardeAvantImport() {
+        if (!Array.isArray(allAccompagnateurs) || allAccompagnateurs.length === 0) {
+          return;
+        }
+        const veutSauvegarder = confirm(
+          "Avant de lancer l'import, voulez-vous que j'exécute une sauvegarde des données (vivement recommandé !) ?"
+        );
+        if (veutSauvegarder && typeof exportBackupJSON === "function") {
+          await exportBackupJSON();
+        }
+      }
+
       /** Fonction prepareImportAccompagnateurs
       * intègre :
       * - Le comptage du nombre total de différences/modifications détectées.
@@ -1155,7 +1169,8 @@
       * et passage en inactif pour Retrait provisoire.
       * - double confirmation lorsque l'on tente d'importer des données d'accompagnateurs plus anciennes ou égales à celles déjà en mémoire
       **/
-    function prepareImportAccompagnateurs() {
+
+    async function prepareImportAccompagnateurs() {
         const fileInput = document.getElementById("file-csv-acc");
         const bddDate = document.getElementById("inp-import-bdd-date").value;
 
@@ -1174,6 +1189,8 @@
           if (!confirm(msg)) return;
           if (!confirm("Dernière confirmation : risquez-vous d'écraser des données plus récentes ?")) return;
         }
+
+        await proposerSauvegardeAvantImport();
 
         const reader = new FileReader();
         reader.onload = (e) => {
@@ -1613,7 +1630,7 @@
       document.getElementById("pre-merge-report").classList.add("hidden");
     }
 
-    function prepareImportDisponibilites() {
+    async function prepareImportDisponibilites() {
       const fileInput = document.getElementById("file-csv-dispos");
       const suiviDate = document.getElementById("inp-import-suivida-date").value;
 
@@ -1631,6 +1648,8 @@
         if (!confirm(msg)) return;
         if (!confirm("Dernière confirmation : êtes-vous sûr de ne pas réimporter des données obsolètes ?")) return;
       }
+      
+      await proposerSauvegardeAvantImport();
 
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -1690,23 +1709,23 @@
     }
 
     async function confirmMergeDisponibilites() {
-      if (!pendingDisposMergeData) return;
-      const { suiviDate, validUpdates } = pendingDisposMergeData;
+        if (!pendingDisposMergeData) return;
+        const { suiviDate, validUpdates } = pendingDisposMergeData;
 
-      const accMap = new Map(allAccompagnateurs.map(a => [a.indexAccompagnateur, a]));
-      let updatedCount = 0;
+        const accMap = new Map(allAccompagnateurs.map(a => [a.indexAccompagnateur, a]));
+        let updatedCount = 0;
 
-      validUpdates.forEach(item => {
-        const target = accMap.get(item.indexAccompagnateur);
-        if (target) {
-          target.dateActuelle = item.dateActuelle;
-          target.dispoActuelle = item.dispoActuelle;
-          target.dateFuture = item.dateFuture;
-          target.dispoFuture = item.dispoFuture;
-          target.obsDispos = item.obsDispos;
-          updatedCount++;
-        }
-      });
+        validUpdates.forEach(item => {
+          const target = accMap.get(item.indexAccompagnateur);
+          if (target) {
+            target.dateActuelle = item.dateActuelle;
+            target.dispoActuelle = item.dispoActuelle;
+            target.dateFuture = item.dateFuture;
+            target.dispoFuture = item.dispoFuture;
+            target.obsDispos = item.obsDispos;
+            updatedCount++;
+          }
+        });
 
       await saveAllAccompagnateursToDB(Array.from(accMap.values()));
       const now = getNowISO();
